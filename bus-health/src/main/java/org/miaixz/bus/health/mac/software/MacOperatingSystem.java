@@ -155,16 +155,6 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - getSystemBootTime();
-    }
-
-    /**
      * Returns the thread id.
      *
      * @return the get thread id result

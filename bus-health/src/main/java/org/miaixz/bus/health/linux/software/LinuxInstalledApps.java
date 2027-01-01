@@ -214,7 +214,7 @@ public class LinuxInstalledApps {
         if (isPackageManagerAvailable("dpkg")) {
             commands.put(
                     "dpkg",
-                    "dpkg-query -W -f=${Package}|${Version}|${Architecture}|${Installed-Size}|${db-fsys:Last-Modified}|${Maintainer}|${Source}|${Homepage}\\n");
+                    "dpkg-query -W -f=${Package}|${Version}|${Architecture}|${Installed-Size}|${db-fsys:Last-Modified}|${Maintainer}|${Source}|${Homepage}|${db:Status-Status}\\n");
         } else if (isPackageManagerAvailable("rpm")) {
             commands.put(
                     "rpm",
@@ -250,8 +250,9 @@ public class LinuxInstalledApps {
             // regex-free fast path, which measures faster than Pattern.split.
             String[] parts = line.split("\\|", -1); // -1 to keep empty fields
 
-            // Check if we have all 8 fields
-            if (parts.length >= 8) {
+            // RPM returns eight fields; dpkg also reports removed packages with leftover configuration.
+            if (parts.length >= 8
+                    && (parts.length == 8 || (!"config-files".equals(parts[8]) && !"not-installed".equals(parts[8])))) {
                 appInfoSet.add(
                         toAppInfo(
                                 parts[0],

@@ -188,12 +188,11 @@ public class LinuxOperatingSystem extends AbstractOperatingSystem {
     }
 
     static {
-        long tempBT = CpuStat.getBootTime();
-        // If above fails, current time minus uptime.
-        if (tempBT == 0) {
-            tempBT = System.currentTimeMillis() / 1000L - (long) UpTime.getSystemUptimeSeconds();
-        }
-        BOOTTIME = tempBT;
+        BOOTTIME = resolveBootTime(
+                CpuStat.getBootTime(),
+                (long) UpTime.getSystemUptimeSeconds(),
+                () -> 0L,
+                System.currentTimeMillis() / Normal._1000);
     }
 
     static {
@@ -339,13 +338,23 @@ public class LinuxOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the system boot time.
+     * Returns the same boot timestamp used by process and thread counters.
      *
-     * @return the get system boot time result
+     * @return Boot time in epoch seconds, or zero if unknown.
      */
     @Override
-    public long getSystemBootTime() {
+    protected long queryBootTime() {
         return BOOTTIME;
+    }
+
+    /**
+     * Process start times depend on boot time and cannot substitute for it.
+     *
+     * @return Zero to disable the circular fallback.
+     */
+    @Override
+    protected long queryOldestProcessStartTime() {
+        return 0L;
     }
 
     /**
@@ -354,7 +363,7 @@ public class LinuxOperatingSystem extends AbstractOperatingSystem {
      * @return the get system uptime result
      */
     @Override
-    public long getSystemUptime() {
+    protected long queryUptime() {
         return (long) UpTime.getSystemUptimeSeconds();
     }
 

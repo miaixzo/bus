@@ -81,7 +81,11 @@ public class AixInstalledApps {
             // HCA Runtime Environment: : : : : : :0:0:/:1837 (2) bash:bash-5.0.18-1:5.0.18-1: : :C:R:The GNU Bourne
             // Again shell (bash) version 5.0.18: :/bin/rpm -e bash: : : : :0: :(none):Fri Sep 18 15:53:11 2020
             // Split by the colon character and keep empty fields.
-            String[] parts = line.split(Symbol.COLON, -1);
+            // Preserve the colons in the final RPM timestamp.
+            String[] parts = line.split(Symbol.COLON, 18);
+            if (parts.length < 18) {
+                continue;
+            }
             String name = Parsing.getStringValueOrUnknown(parts[0]);
             if (name.equals(Normal.UNKNOWN)) {
                 continue;
@@ -89,16 +93,16 @@ public class AixInstalledApps {
             String version = Parsing.getStringValueOrUnknown(parts[2]);
             String vendor = Normal.UNKNOWN; // lslpp command does not provide vendor info, hence, assigning as
             // unknown
-            // Build Date is of two formats YYWW and EEE MMM dd HH:mm:ss yyyy
-            String buildDate = Parsing.getStringValueOrUnknown(parts[17]);
+            // Build Date is of two formats YYWW and EEE MMM ppd HH:mm:ss yyyy
+            String buildDate = Parsing.getStringValueOrUnknown(parts[17].trim());
             long timestamp = 0;
             if (!buildDate.equals(Normal.UNKNOWN)) {
                 if (YYWW_DATE.matcher(buildDate).matches()) {
-                    // Convert to ISO week date string (e.g., 1125 -> 2011-W25-2 for Monday)
-                    String isoWeekString = "20" + buildDate.substring(0, 2) + "-W" + buildDate.substring(2) + "-2";
-                    timestamp = Parsing.parseDateToEpoch(isoWeekString, "YYYY-'W'ww-e");
+                    // Use the Monday of the ISO build week.
+                    String isoWeekString = "20" + buildDate.substring(0, 2) + "-W" + buildDate.substring(2) + "-1";
+                    timestamp = Parsing.parseIsoWeekDateToEpoch(isoWeekString);
                 } else {
-                    timestamp = Parsing.parseDateToEpoch(buildDate, "EEE MMM dd HH:mm:ss yyyy");
+                    timestamp = Parsing.parseDateToEpoch(buildDate, "EEE MMM ppd HH:mm:ss yyyy");
                 }
             }
             String description = Parsing.getStringValueOrUnknown(parts[7].trim());

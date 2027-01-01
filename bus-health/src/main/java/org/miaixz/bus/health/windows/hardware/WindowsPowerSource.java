@@ -321,17 +321,21 @@ public class WindowsPowerSource extends AbstractPowerSource {
                                                                         psCharging = true;
                                                                         psTimeRemainingEstimated = -2d;
                                                                     }
-                                                                    psCurrentCapacity = bs.Capacity;
+                                                                    if (bs.Capacity != -1) {
+                                                                        psCurrentCapacity = bs.Capacity;
+                                                                        psRemainingCapacityPercent = Math.min(
+                                                                                1d,
+                                                                                (double) psCurrentCapacity
+                                                                                        / maxCapacitySafe);
+                                                                    }
                                                                     psVoltage = bs.Voltage > 0 ? bs.Voltage / 1000d
                                                                             : bs.Voltage;
-                                                                    psPowerUsageRate = bs.Rate;
+                                                                    psPowerUsageRate = bs.Rate == Integer.MIN_VALUE ? 0
+                                                                            : bs.Rate;
                                                                     if (psVoltage > 0) {
                                                                         psAmperage = psPowerUsageRate / psVoltage;
                                                                     }
-                                                                    psRemainingCapacityPercent = Math.min(
-                                                                            1d,
-                                                                            (double) psCurrentCapacity
-                                                                                    / maxCapacitySafe);
+
                                                                 }
                                                             }
 

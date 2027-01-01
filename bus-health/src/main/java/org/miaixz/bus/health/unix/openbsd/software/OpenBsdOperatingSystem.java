@@ -52,11 +52,6 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
             .map(name -> StringKit.toLowerCase(name)).collect(Collectors.joining(Symbol.COMMA));
 
     /**
-     * The BOOTTIME constant.
-     */
-    private static final long BOOTTIME = querySystemBootTime();
-
-    /**
      * Creates a new OpenBsdOperatingSystem instance.
      */
     public OpenBsdOperatingSystem() {
@@ -183,26 +178,6 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
             Logger.error(false, "Health", "Directory: /etc/rc.d does not exist");
         }
         return services;
-    }
-
-    /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - BOOTTIME;
     }
 
     /**
@@ -379,12 +354,9 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
      *
      * @return the query system boot time result
      */
-    private static long querySystemBootTime() {
-        // Boot time will be the first consecutive string of digits.
-        return Parsing.parseLongOrDefault(
-                Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
-                        .replaceAll("\\D", Normal.EMPTY),
-                System.currentTimeMillis() / 1000);
+    @Override
+    protected long queryBootTime() {
+        return queryKernBootTime();
     }
 
     /**

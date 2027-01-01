@@ -20,22 +20,27 @@
 package org.miaixz.bus.health;
 
 import java.io.Serial;
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.nio.file.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoField;
+import java.time.temporal.TemporalAccessor;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
@@ -218,7 +223,7 @@ public class Parsing {
      *         remaining bits used for the fractional part.
      */
     public static float byteArrayToFloat(byte[] bytes, int size, int fpBits) {
-        return byteArrayToLong(bytes, size) / (float) (1 << fpBits);
+        return Math.scalb((float) byteArrayToLong(bytes, size), -fpBits);
     }
 
     /**
@@ -861,33 +866,30 @@ public class Parsing {
      *
      * @param bytes The byte array containing string key-value pairs, with keys and values separated by {@code =} and
      *              pairs separated by null characters. Two consecutive nulls mark the end of the map.
-     * @return A map of string key-value pairs between the null characters.
+     * @return Null-terminated pairs in input order. Empty keys, malformed entries and incomplete tails are skipped.
      */
     public static Map<String, String> parseByteArrayToStringMap(byte[] bytes) {
         // The API does not specify a particular order for entries, but it is reasonable to preserve the order provided
         // by the operating system to the end user.
         Map<String, String> strMap = new LinkedHashMap<>();
         int start = 0;
-        int end = 0;
         String key = null;
-        // Iterate characters
-        do {
-            // If we hit a delimiter or end of array, add to list
-            if (end == bytes.length || bytes[end] == 0) {
+        for (int end = 0; end < bytes.length; end++) {
+            if (bytes[end] == 0) {
                 // Zero-length string with no key, done
                 if (start == end && key == null) {
                     break;
                 }
-                // Otherwise add string (which may be empty) and reset start
-                // Deliberately using platform default charset
-                strMap.put(key, new String(bytes, start, end - start, Charset.UTF_8));
+                if (key != null && !key.isEmpty()) {
+                    strMap.put(key, new String(bytes, start, end - start, Charset.UTF_8));
+                }
                 key = null;
                 start = end + 1;
             } else if (bytes[end] == Symbol.C_EQUAL && key == null) {
                 key = new String(bytes, start, end - start, Charset.UTF_8);
                 start = end + 1;
             }
-        } while (end++ < bytes.length);
+        }
         return strMap;
     }
 
@@ -923,26 +925,23 @@ public class Parsing {
      *
      * @param chars The character array containing string key-value pairs, with keys and values separated by {@code =}
      *              and pairs separated by null characters. Two consecutive nulls mark the end of the map.
-     * @return A map of string key-value pairs between the null characters.
+     * @return Null-terminated pairs in input order. Empty keys, malformed entries and incomplete tails are skipped.
      */
     public static Map<String, String> parseCharArrayToStringMap(char[] chars) {
         // The API does not specify a particular order for entries, but it is reasonable to preserve the order provided
         // by the operating system to the end user.
         Map<String, String> strMap = new LinkedHashMap<>();
         int start = 0;
-        int end = 0;
         String key = null;
-        // Iterate characters
-        do {
-            // If we hit a delimiter or end of array, add to list
-            if (end == chars.length || chars[end] == 0) {
+        for (int end = 0; end < chars.length; end++) {
+            if (chars[end] == 0) {
                 // Zero-length string with no key, done
                 if (start == end && key == null) {
                     break;
                 }
-                // Otherwise add string (which may be empty) and reset start
-                // Deliberately using platform default charset
-                strMap.put(key, new String(chars, start, end - start));
+                if (key != null && !key.isEmpty()) {
+                    strMap.put(key, new String(chars, start, end - start));
+                }
                 key = null;
                 start = end + 1;
             }
@@ -951,7 +950,7 @@ public class Parsing {
                 key = new String(chars, start, end - start);
                 start = end + 1;
             }
-        } while (end++ < chars.length);
+        }
         return strMap;
     }
 
@@ -968,7 +967,14 @@ public class Parsing {
         // But change the last 3 characters from minute offset to hh:mm
         try {
             // Get from WMI, e.g., 20160513072950.782000-420,
-            int tzInMinutes = Integer.parseInt(cimDateTime.substring(22));
+            String minutes = cimDateTime.substring(22);
+            if (minutes.isEmpty() || !minutes.chars().allMatch(c -> c >= '0' && c <= '9')) {
+                return Builder.UNIX_EPOCH;
+            }
+            int tzInMinutes = Integer.parseInt(minutes);
+            if (tzInMinutes > Normal._18 * Normal._60) {
+                return Builder.UNIX_EPOCH;
+            }
             // Modify to 20160513072950.782000-07:00, which is parsable
             LocalTime offsetAsLocalTime = LocalTime.MIDNIGHT.plusMinutes(tzInMinutes);
             return OffsetDateTime.parse(
@@ -984,7 +990,7 @@ public class Parsing {
 
     /**
      * Parses a date string from a given format and converts it to epoch time (milliseconds since epoch). This method is
-     * useful for handling date formats across different operating systems, such as:
+     * interpreted in the system time zone unless the pattern specifies an offset or zone. Examples:
      * <ul>
      * <li>{@code yyyyMMdd}</li>
      * <li>{@code dd/MM/yy, HH:mm}</li>
@@ -1004,11 +1010,29 @@ public class Parsing {
                     .parseDefaulting(ChronoField.HOUR_OF_DAY, 0).parseDefaulting(ChronoField.MINUTE_OF_HOUR, 0)
                     .parseDefaulting(ChronoField.SECOND_OF_MINUTE, 0).parseDefaulting(ChronoField.MILLI_OF_SECOND, 0)
                     .toFormatter(Locale.ROOT);
-            LocalDateTime localDateTime = LocalDateTime.parse(dateString, formatter);
-            return localDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        } catch (DateTimeParseException e) {
+            TemporalAccessor parsed = formatter.parseBest(dateString, ZonedDateTime::from, LocalDateTime::from);
+            ZonedDateTime date = parsed instanceof ZonedDateTime zoned ? zoned
+                    : LocalDateTime.from(parsed).atZone(ZoneId.systemDefault());
+            return date.toInstant().toEpochMilli();
+        } catch (DateTimeParseException | ArithmeticException e) {
             Logger.trace(false, "Health", "Unable to parse date string: " + dateString);
             return 0;
+        }
+    }
+
+    /**
+     * Converts an ISO week date to midnight in the system time zone.
+     *
+     * @param weekDate An ISO week date such as {@code 2020-W53-1}.
+     * @return Epoch milliseconds, or zero for an invalid week date.
+     */
+    public static long parseIsoWeekDateToEpoch(String weekDate) {
+        try {
+            return LocalDate.parse(weekDate, DateTimeFormatter.ISO_WEEK_DATE).atStartOfDay(ZoneId.systemDefault())
+                    .toInstant().toEpochMilli();
+        } catch (DateTimeParseException e) {
+            Logger.trace(false, "Health", "Unable to parse ISO week date: {}", weekDate);
+            return 0L;
         }
     }
 
@@ -1020,10 +1044,11 @@ public class Parsing {
      * @return The parsed size as a long integer.
      */
     public static long parseDecimalMemorySizeToBinary(String size) {
+        size = size.trim();
         String[] mem = Regex.SPACES.split(size);
         if (mem.length < 2) {
             // If no spaces, use regex
-            Matcher matcher = BYTES_PATTERN.matcher(size.trim());
+            Matcher matcher = BYTES_PATTERN.matcher(size);
             if (matcher.find() && matcher.groupCount() == 2) {
                 mem = new String[2];
                 mem[0] = matcher.group(1);
@@ -1192,10 +1217,9 @@ public class Parsing {
                 }
 
             };
-            double value = parseDoubleOrDefault(matcher.group(1), -1d);
             long multiplier = map.getOrDefault(matcher.group(3), -1L);
-            if (value >= 0d && multiplier > 0L) {
-                return (long) (value * multiplier);
+            if (multiplier > 0L) {
+                return multiplyDecimal(matcher.group(1), multiplier, -1L);
             }
         }
         return -1L;
@@ -1467,30 +1491,54 @@ public class Parsing {
             mem = new String[] { count };
         }
 
-        double number = Parsing.parseDoubleOrDefault(mem[0], 0L);
+        long multiplier = 1L;
         if (mem.length == 2 && mem[1] != null && !mem[1].isEmpty()) {
             switch (mem[1].charAt(0)) {
                 case 'T':
-                    number *= 1_000_000_000_000L;
+                    multiplier = Normal.TERA;
                     break;
 
                 case 'G':
-                    number *= 1_000_000_000L;
+                    multiplier = Normal.GIGA;
                     break;
 
                 case 'M':
-                    number *= 1_000_000L;
+                    multiplier = Normal.MEGA;
                     break;
 
                 case 'K':
                 case 'k':
-                    number *= 1_000L;
+                    multiplier = Normal.KILO;
                     break;
 
                 default:
             }
         }
-        return (long) number;
+        return multiplyDecimal(mem[0], multiplier, 0L);
+    }
+
+    /**
+     * Scales a nonnegative decimal without losing precision to floating-point conversion.
+     *
+     * @param decimal      A plain decimal containing ASCII digits and an optional decimal point.
+     * @param multiplier   The positive scale factor.
+     * @param defaultValue The fallback for malformed input.
+     * @return The product rounded half up, capped at {@link Long#MAX_VALUE}.
+     */
+    public static long multiplyDecimal(String decimal, long multiplier, long defaultValue) {
+        for (int i = 0; i < decimal.length(); i++) {
+            char c = decimal.charAt(i);
+            if (c != Symbol.C_DOT && (c < '0' || c > '9')) {
+                return defaultValue;
+            }
+        }
+        try {
+            BigDecimal product = new BigDecimal(decimal).multiply(BigDecimal.valueOf(multiplier));
+            return product.compareTo(BigDecimal.valueOf(Long.MAX_VALUE)) > 0 ? Long.MAX_VALUE
+                    : product.setScale(0, RoundingMode.HALF_UP).longValue();
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
     }
 
     /**
@@ -2062,8 +2110,8 @@ public class Parsing {
      *
      * @param text    The string to test.
      * @param pattern The pattern string, with {@code ?} matching a single character and {@code *} matching any number
-     *                of characters. If the first character of the pattern is {@code ^}, the remaining characters are
-     *                tested and the opposite result is returned.
+     *                of characters. A vertical bar separates alternatives. If the first character of the pattern is
+     *                {@code ^}, the remaining characters are tested and the opposite result is returned.
      * @return {@code true} if the string matches, or if the pattern starts with {@code ^} and the remainder does not
      *         match.
      */
@@ -2071,7 +2119,58 @@ public class Parsing {
         if (!pattern.isEmpty() && pattern.charAt(0) == Symbol.C_CARET) {
             return !wildcardMatch(text, pattern.substring(1));
         }
-        return text.matches(pattern.replace(Symbol.QUESTION_MARK, ".?").replace(Symbol.STAR, ".*?"));
+        int barIdx = pattern.indexOf(Symbol.C_OR);
+        if (barIdx >= 0) {
+            int start = 0;
+            while (barIdx >= 0) {
+                if (wildcardMatchSingle(text, pattern.substring(start, barIdx))) {
+                    return true;
+                }
+                start = barIdx + 1;
+                barIdx = pattern.indexOf(Symbol.C_OR, start);
+            }
+            return wildcardMatchSingle(text, pattern.substring(start));
+        }
+        return wildcardMatchSingle(text, pattern);
+    }
+
+    /**
+     * Matches one alternative, retrying from the last star on a mismatch.
+     *
+     * @param text    The complete input.
+     * @param pattern A single wildcard expression.
+     * @return Whether the expression matches all input code points.
+     */
+    private static boolean wildcardMatchSingle(String text, String pattern) {
+        int ti = 0;
+        int pi = 0;
+        int starIdx = -1;
+        int matchIdx = 0;
+        while (ti < text.length()) {
+            if (pi < pattern.length() && pattern.charAt(pi) == Symbol.C_STAR) {
+                starIdx = pi;
+                matchIdx = ti;
+                pi++;
+            } else if (pi < pattern.length() && pattern.charAt(pi) == Symbol.C_QUESTION_MARK) {
+                ti += Character.charCount(text.codePointAt(ti));
+                pi++;
+            } else if (pi < pattern.length() && pattern.codePointAt(pi) == text.codePointAt(ti)) {
+                // Compare whole code points, so a lone surrogate in the pattern cannot match half of a pair
+                int width = Character.charCount(text.codePointAt(ti));
+                ti += width;
+                pi += width;
+            } else if (starIdx != -1) {
+                pi = starIdx + 1;
+                matchIdx += Character.charCount(text.codePointAt(matchIdx));
+                ti = matchIdx;
+            } else {
+                return false;
+            }
+        }
+        while (pi < pattern.length() && pattern.charAt(pi) == Symbol.C_STAR) {
+            pi++;
+        }
+        return pi == pattern.length();
     }
 
     /**

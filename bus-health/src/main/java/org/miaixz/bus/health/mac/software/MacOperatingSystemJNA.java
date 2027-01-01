@@ -22,12 +22,11 @@ package org.miaixz.bus.health.mac.software;
 import java.util.Arrays;
 import java.util.List;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
-import org.miaixz.bus.health.Executor;
-import org.miaixz.bus.health.Parsing;
+import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.jna.ByRef.CloseableIntByReference;
 import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.builtin.software.*;
@@ -46,27 +45,10 @@ import org.miaixz.bus.health.mac.jna.SystemB;
 public class MacOperatingSystemJNA extends MacOperatingSystem {
 
     /**
-     * The BOOTTIME constant.
+     * Shares the connection sample across IPv4 and IPv6 queries.
      */
-    private static final long BOOTTIME;
-
-    static {
-        try (Struct.CloseableTimeval tv = new Struct.CloseableTimeval()) {
-            if (!SysctlKit.sysctl("kern.boottime", tv) || tv.tv_sec.longValue() == 0L) {
-                // Usually this works. If it doesn't, fall back to text parsing.
-                // Boot time will be the first consecutive string of digits.
-                BOOTTIME = Parsing.parseLongOrDefault(
-                        Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
-                                .replaceAll("\\D", Normal.EMPTY),
-                        System.currentTimeMillis() / 1000);
-            } else {
-                // tv now points to a 64-bit timeval structure for boot time.
-                // First 4 bytes are seconds, second 4 bytes are microseconds
-                // (we ignore)
-                BOOTTIME = tv.tv_sec.longValue();
-            }
-        }
-    }
+    private final SupplierX<InternetProtocolStats> ipStats = Memoizer
+            .memoize(() -> new MacInternetProtocolStats(isElevated()));
 
     /**
      * Creates a new MacOperatingSystemJNA instance.
@@ -112,7 +94,7 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
      */
     @Override
     public InternetProtocolStats getInternetProtocolStats() {
-        return new MacInternetProtocolStats(isElevated());
+        return ipStats.get();
     }
 
     /**
@@ -173,8 +155,30 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
      * @return the get system boot time result
      */
     @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
+    protected long queryBootTime() {
+        long boot = nativeBootTime();
+        return boot > 0L ? boot : queryKernBootTime();
+    }
+
+    /**
+     * Reads the clock-adjusted kernel boot time for every uptime sample.
+     *
+     * @return Seconds since boot, or zero on failure.
+     */
+    @Override
+    protected long queryUptime() {
+        return uptimeFromKernelBootTime(nativeBootTime());
+    }
+
+    /**
+     * Reads the seconds field of the native boot timestamp.
+     *
+     * @return Epoch seconds, or zero on failure.
+     */
+    private static long nativeBootTime() {
+        try (Struct.CloseableTimeval tv = new Struct.CloseableTimeval()) {
+            return SysctlKit.sysctl("kern.boottime", tv) ? tv.tv_sec.longValue() : 0L;
+        }
     }
 
     /**

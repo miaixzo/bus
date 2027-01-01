@@ -21,6 +21,7 @@ package org.miaixz.bus.health.windows;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
@@ -319,12 +320,13 @@ public class WmiQueryHandler {
     protected void handleComException(WbemcliUtil.WmiQuery<?> query, COMException ex) {
         String msg = "COM exception querying {}, which might not be on your system."
                 + " Will not attempt to query it again. Error was {}: {}";
-        Object[] args = { query.getWmiClassName(), ex.getHresult() == null ? null : ex.getHresult().intValue(),
-                ex.getMessage() };
+        Object[] args = { query.getWmiClassName(), ex.getHresult() == null ? Normal.UNKNOWN
+                : String.format(Locale.ROOT, "0x%08X", ex.getHresult().intValue()), ex.getMessage() };
         if ("MSAcpi_ThermalZoneTemperature".equals(query.getWmiClassName())) {
-            Logger.debug(false, "Health", msg, args);
+            Logger.debug(false, "Health", "COM exception querying optional class {}, error {}", args[0], args[1], ex);
         } else {
             Logger.warn(false, "Health", msg, args);
+            Logger.debug(false, "Health", "COM exception querying {}", args[0], ex);
         }
     }
 

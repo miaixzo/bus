@@ -205,22 +205,19 @@ public class LinuxPowerSource extends AbstractPowerSource {
         double psPowerUsageRate = 0d;
         double psAmperage = 0d;
         // From Physics we know P = IV so I = P/V
-        // Linux always reports POWER_NOW and CURRENT_NOW as non-negative; sign is
-        // conveyed by STATUS. Negate when discharging to match the PowerSource contract
-        // (positive = charging, negative = discharging).
-        double sign = psDischarging ? -1d : 1d;
+        // Drivers may return signed readings. Preserve their sign when STATUS is unavailable.
         if (psVoltage > 0) {
-            double rawPower = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_POWER_NOW), -1d);
-            double rawCurrent = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_CURRENT_NOW), -1d);
-            if (rawPower >= 0) {
-                psPowerUsageRate = sign * rawPower / 1000d;
+            double rawPower = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_POWER_NOW), Double.NaN);
+            double rawCurrent = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_CURRENT_NOW), Double.NaN);
+            if (!Double.isNaN(rawPower)) {
+                psPowerUsageRate = signedByStatus(rawPower, psCharging, psDischarging) / Normal._1000;
             }
-            if (rawCurrent >= 0) {
-                psAmperage = sign * rawCurrent / 1000d;
+            if (!Double.isNaN(rawCurrent)) {
+                psAmperage = signedByStatus(rawCurrent, psCharging, psDischarging) / Normal._1000;
             }
-            if (rawPower < 0 && rawCurrent >= 0) {
+            if (Double.isNaN(rawPower) && !Double.isNaN(rawCurrent)) {
                 psPowerUsageRate = psAmperage * psVoltage;
-            } else if (rawCurrent < 0 && rawPower >= 0) {
+            } else if (Double.isNaN(rawCurrent) && !Double.isNaN(rawPower)) {
                 psAmperage = psPowerUsageRate / psVoltage;
             }
         }
@@ -479,6 +476,18 @@ public class LinuxPowerSource extends AbstractPowerSource {
             }
         }
 
+    }
+
+    /**
+     * Applies the direction reported by the battery driver when known.
+     *
+     * @param value       The raw current or power.
+     * @param charging    Whether the battery is charging.
+     * @param discharging Whether the battery is discharging.
+     * @return The signed reading, negative during discharge.
+     */
+    private static double signedByStatus(double value, boolean charging, boolean discharging) {
+        return charging ? Math.abs(value) : discharging ? -Math.abs(value) : value;
     }
 
 }

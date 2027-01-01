@@ -19,8 +19,8 @@
 */
 package org.miaixz.bus.health.mac.software;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.ByteBuffer;
+import java.util.*;
 
 import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
@@ -38,7 +38,6 @@ import org.miaixz.bus.health.builtin.software.common.AbstractInternetProtocolSta
 import org.miaixz.bus.health.mac.SysctlKit;
 import org.miaixz.bus.health.mac.driver.PcbList;
 import org.miaixz.bus.health.mac.jna.SystemB;
-import org.miaixz.bus.health.unix.shared.driver.NetStat;
 import org.miaixz.bus.health.unix.shared.jna.CLibrary;
 
 /**
@@ -56,10 +55,10 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
     private final boolean isElevated;
 
     /**
-     * The established TCP counts, shared across IPv4 and IPv6 queries on all instances.
+     * Kernel TCP counts shared by the two address families for this sample.
      */
-    private static final SupplierX<Pair<Long, Long>> establishedv4v6 = Memoizer
-            .memoize(NetStat::queryTcpnetstat, Memoizer.defaultExpiration());
+    private final SupplierX<Pair<Long, Long>> establishedv4v6 = Memoizer
+            .memoize(this::queryEstablished, Memoizer.defaultExpiration());
 
     /**
      * The tcpstat value.
@@ -149,9 +148,8 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
                     Parsing.unsignedIntToLong(tcp.tcps_connattempt), Parsing.unsignedIntToLong(tcp.tcps_accepts),
                     Parsing.unsignedIntToLong(tcp.tcps_conndrops), Parsing.unsignedIntToLong(tcp.tcps_drops),
                     Parsing.unsignedIntToLong(tcp.tcps_sndpack), Parsing.unsignedIntToLong(tcp.tcps_rcvpack),
-                    Parsing.unsignedIntToLong(tcp.tcps_sndrexmitpack), Parsing.unsignedIntToLong(
-                            tcp.tcps_rcvbadsum + tcp.tcps_rcvbadoff + tcp.tcps_rcvmemdrop + tcp.tcps_rcvshort),
-                    0L);
+                    Parsing.unsignedIntToLong(tcp.tcps_sndrexmitpack),
+                    sumUnsigned(tcp.tcps_rcvbadsum, tcp.tcps_rcvbadoff, tcp.tcps_rcvmemdrop, tcp.tcps_rcvshort), 0L);
         }
         CLibrary.BsdIpstat ip = ipstat.get();
         CLibrary.BsdUdpstat udp = udpstat.get();
@@ -163,9 +161,8 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
                 Parsing.unsignedIntToLong(tcp.tcps_sndrexmitpack),
                 Math.max(
                         0L,
-                        Parsing.unsignedIntToLong(
-                                ip.ips_badsum + ip.ips_tooshort + ip.ips_toosmall + ip.ips_badhlen + ip.ips_badlen
-                                        - (udp.udps_hdrops + udp.udps_badsum + udp.udps_badlen))),
+                        sumUnsigned(ip.ips_badsum, ip.ips_tooshort, ip.ips_toosmall, ip.ips_badhlen, ip.ips_badlen)
+                                - sumUnsigned(udp.udps_hdrops, udp.udps_badsum, udp.udps_badlen)),
                 0L);
     }
 
@@ -194,7 +191,7 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
         return new InternetProtocolStats.UdpStats(Parsing.unsignedIntToLong(stat.udps_opackets),
                 Parsing.unsignedIntToLong(stat.udps_ipackets),
                 Parsing.unsignedIntToLong(stat.udps_noport) + Parsing.unsignedIntToLong(stat.udps_noportbcast),
-                Parsing.unsignedIntToLong(stat.udps_hdrops + stat.udps_badsum + stat.udps_badlen));
+                sumUnsigned(stat.udps_hdrops, stat.udps_badsum, stat.udps_badlen));
     }
 
     /**
@@ -418,6 +415,70 @@ public class MacInternetProtocolStats extends AbstractInternetProtocolStats {
             default:
                 return InternetProtocolStats.TcpState.UNKNOWN;
         }
+    }
+
+    /**
+     * Counts established TCP sockets, falling back to accessible process descriptors when the kernel hides the table.
+     *
+     * @return The IPv4 and IPv6 counts.
+     */
+    private Pair<Long, Long> queryEstablished() {
+        long tcp4 = 0L;
+        long tcp6 = 0L;
+        byte[] table = queryPcbList(PcbList.TCP_PCBLIST);
+        List<InternetProtocolStats.IPConnection> conns = PcbList.parse(table, true);
+        if (PcbList.isWithheld(table, conns.size())) {
+            conns = distinctConnections(getConnections());
+        }
+        for (InternetProtocolStats.IPConnection conn : conns) {
+            if (conn.getState() == InternetProtocolStats.TcpState.ESTABLISHED) {
+                if (conn.getType().startsWith(Protocol.TCP.name + Symbol.FOUR)) {
+                    tcp4++;
+                } else {
+                    tcp6++;
+                }
+            }
+        }
+        return Pair.of(tcp4, tcp6);
+    }
+
+    /**
+     * A connection is listed once for each descriptor that refers to its socket, and a process can duplicate a
+     * descriptor or share it with a child.
+     *
+     * @param conns All visible descriptors.
+     * @return One entry per address and port tuple.
+     */
+    private static List<InternetProtocolStats.IPConnection> distinctConnections(
+            List<InternetProtocolStats.IPConnection> conns) {
+        Set<List<Object>> seen = new HashSet<>();
+        List<InternetProtocolStats.IPConnection> distinct = new ArrayList<>();
+        for (InternetProtocolStats.IPConnection conn : conns) {
+            if (seen.add(
+                    Arrays.asList(
+                            conn.getType(),
+                            ByteBuffer.wrap(conn.getLocalAddress()),
+                            conn.getLocalPort(),
+                            ByteBuffer.wrap(conn.getForeignAddress()),
+                            conn.getForeignPort()))) {
+                distinct.add(conn);
+            }
+        }
+        return distinct;
+    }
+
+    /**
+     * Widens each kernel counter before adding to prevent signed overflow.
+     *
+     * @param counters Unsigned 32-bit packet counters.
+     * @return Their sum as a long.
+     */
+    private static long sumUnsigned(int... counters) {
+        long sum = 0L;
+        for (int counter : counters) {
+            sum += Parsing.unsignedIntToLong(counter);
+        }
+        return sum;
     }
 
 }

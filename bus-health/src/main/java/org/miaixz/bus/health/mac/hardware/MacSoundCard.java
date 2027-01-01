@@ -37,6 +37,7 @@ import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.SoundCard;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractHardwareAbstractionLayer;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractSoundCard;
+import org.miaixz.bus.health.mac.Plist;
 
 /**
  * <p>
@@ -105,13 +106,7 @@ final class MacSoundCard extends AbstractSoundCard {
      * @return the value, or an empty string when the key is absent
      */
     static String plistValue(List<String> plist, String key) {
-        String marker = "<key>" + key + "</key>";
-        for (int index = Normal._0; index < plist.size() - Normal._1; index++) {
-            if (plist.get(index).contains(marker)) {
-                return Parsing.getTextBetweenStrings(plist.get(index + Normal._1), "<string>", "</string>").trim();
-            }
-        }
-        return Normal.EMPTY;
+        return Plist.asString(Plist.find(Plist.parse(plist), key)).trim();
     }
 
     /**

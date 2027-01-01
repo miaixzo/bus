@@ -937,17 +937,11 @@ public class LinuxOSProcess extends AbstractOSProcess {
         long[] statArray = Parsing
                 .parseStringToLongArray(stat, PROC_PID_STAT_ORDERS, ProcessStat.PROC_PID_STAT_LENGTH, Symbol.C_SPACE);
 
-        // BOOTTIME is in seconds and start time from proc/pid/stat is in jiffies.
-        // Combine units to jiffies and convert to millijiffies before hz division to
-        // avoid precision loss without having to cast
-        this.startTime = (LinuxOperatingSystem.BOOTTIME * LinuxOperatingSystem.getHz()
-                + statArray[ProcPidStat.START_TIME.ordinal()]) * 1000L / LinuxOperatingSystem.getHz();
-        // BOOT_TIME could be up to 500ms off and start time up to 5ms off. A process
-        // that has started within last 505ms could produce a future start time/negative
-        // up time, so insert a sanity check.
-        if (startTime >= now) {
-            startTime = now - 1;
-        }
+        this.startTime = LinuxOSProcess.calculateStartTime(
+                LinuxOperatingSystem.BOOTTIME,
+                statArray[ProcPidStat.START_TIME.ordinal()],
+                LinuxOperatingSystem.getHz(),
+                now);
         this.parentProcessID = (int) statArray[ProcPidStat.PPID.ordinal()];
         this.threadCount = (int) statArray[ProcPidStat.THREAD_COUNT.ordinal()];
         this.priority = (int) statArray[ProcPidStat.PRIORITY.ordinal()];
@@ -972,7 +966,7 @@ public class LinuxOSProcess extends AbstractOSProcess {
         this.involuntaryContextSwitches = Parsing.parseLongOrDefault(status.get("nonvoluntary_ctxt_switches"), 0L);
         this.contextSwitches = this.voluntaryContextSwitches + this.involuntaryContextSwitches;
 
-        this.upTime = now - startTime;
+        this.upTime = startTime > 0L ? now - startTime : 0L;
 
         // See man proc for how to parse /proc/[pid]/io
         this.bytesRead = Parsing.parseLongOrDefault(io.getOrDefault("read_bytes", Normal.EMPTY), 0L);
@@ -1061,6 +1055,23 @@ public class LinuxOSProcess extends AbstractOSProcess {
             return this.order;
         }
 
+    }
+
+    /**
+     * Converts a process or thread start tick to epoch milliseconds.
+     *
+     * @param bootTime     Boot time in epoch seconds.
+     * @param startJiffies Ticks elapsed since boot.
+     * @param hz           Clock ticks per second.
+     * @param now          Current epoch milliseconds.
+     * @return The start time before the sample, or zero if the boot time is unknown.
+     */
+    static long calculateStartTime(long bootTime, long startJiffies, long hz, long now) {
+        if (bootTime <= 0L || hz <= 0L) {
+            return 0L;
+        }
+        // The kernel rounds the boot time to seconds, which can put a new process in the future.
+        return Math.min(now - 1, (bootTime * hz + startJiffies) * Normal.KILO / hz);
     }
 
 }

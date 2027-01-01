@@ -160,20 +160,25 @@ public class Edid {
     }
 
     /**
-     * Parses descriptor range limits.
+     * Parses unsigned descriptor range limits, including EDID 1.4 rate offsets.
      *
      * @param desc An 18-byte VESA descriptor.
      * @return A string describing the range limits portion.
      */
     public static String getDescriptorRangeLimits(byte[] desc) {
+        int flags = desc[4];
+        int vMin = Byte.toUnsignedInt(desc[5]) + ((flags & 0x03) == 0x03 ? Normal._255 : 0);
+        int vMax = Byte.toUnsignedInt(desc[6]) + ((flags & 0x02) != 0 ? Normal._255 : 0);
+        int hMin = Byte.toUnsignedInt(desc[7]) + ((flags & 0x0c) == 0x0c ? Normal._255 : 0);
+        int hMax = Byte.toUnsignedInt(desc[8]) + ((flags & 0x08) != 0 ? Normal._255 : 0);
         return String.format(
                 Locale.ROOT,
-                "Field Rate %d-%d Hz vertical, %d-%d Hz horizontal, Max clock: %d MHz",
-                desc[5],
-                desc[6],
-                desc[7],
-                desc[8],
-                desc[9] * 10);
+                "Field Rate %d-%d Hz vertical, %d-%d kHz horizontal, Max clock: %d MHz",
+                vMin,
+                vMax,
+                hMin,
+                hMax,
+                Byte.toUnsignedInt(desc[9]) * Normal._10);
     }
 
     /**
@@ -334,7 +339,9 @@ public class Edid {
      * @return A string describing the detailed timing descriptor portion.
      */
     public static String getTimingDescriptor(byte[] desc) {
-        int clock = ByteBuffer.wrap(Arrays.copyOfRange(desc, 0, 2)).order(ByteOrder.LITTLE_ENDIAN).getShort() / 100;
+        int clock = Short.toUnsignedInt(
+                ByteBuffer.wrap(Arrays.copyOfRange(desc, 0, 2)).order(ByteOrder.LITTLE_ENDIAN).getShort())
+                / Normal._100;
         int hActive = (desc[2] & 0xff) + ((desc[4] & 0xf0) << 4);
         int vActive = (desc[5] & 0xff) + ((desc[7] & 0xf0) << 4);
         return String.format(Locale.ROOT, "Clock %dMHz, Active Pixels %dx%d ", clock, hActive, vActive);
@@ -741,7 +748,8 @@ public class Edid {
      * @return The corresponding character if the byte is a letter or digit; otherwise, a two-digit hex string.
      */
     private static String getAlphaNumericOrHex(byte b) {
-        return Character.isLetterOrDigit((char) b) ? String.valueOf((char) b) : String.format(Locale.ROOT, "%02X", b);
+        return b >= 0 && Character.isLetterOrDigit(b) ? String.valueOf((char) b)
+                : String.format(Locale.ROOT, "%02X", b);
     }
 
 }

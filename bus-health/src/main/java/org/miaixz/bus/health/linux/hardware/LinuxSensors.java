@@ -180,7 +180,8 @@ final class LinuxSensors extends AbstractSensors {
         this.hwmonPath = hwmonBasePath;
         this.thermalZonePath = thermalZoneBasePath;
         this.vcgencmd = vcgencmd;
-        this.hasVcgencmd = Memoizer.memoize(() -> queryCpuTemperatureFromVcGenCmd() > 0);
+        this.hasVcgencmd = Memoizer
+                .memoize(() -> FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_temp").startsWith("temp="));
         populateSensorsMapFromHwmon();
         // if no temperature sensor is found in hwmon, try thermal_zone
         if (!this.sensorsMap.containsKey(TEMP)) {
@@ -418,7 +419,7 @@ final class LinuxSensors extends AbstractSensors {
         String tempStr = FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_temp");
         // temp=50.8'C
         if (tempStr.startsWith("temp=")) {
-            return Parsing.parseDoubleOrDefault(tempStr.replaceAll("[^\\d|\\.]+", Normal.EMPTY), 0d);
+            return Parsing.parseDoubleOrDefault(tempStr.replaceAll("[^\\d.-]+", Normal.EMPTY), 0d);
         }
         return 0d;
     }
@@ -432,7 +433,7 @@ final class LinuxSensors extends AbstractSensors {
         String voltageStr = FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_volts core");
         // volt=1.20V
         if (voltageStr.startsWith("volt=")) {
-            return Parsing.parseDoubleOrDefault(voltageStr.replaceAll("[^\\d|\\.]+", Normal.EMPTY), 0d);
+            return Parsing.parseDoubleOrDefault(voltageStr.replaceAll("[^\\d.-]+", Normal.EMPTY), 0d);
         }
         return 0d;
     }

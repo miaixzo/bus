@@ -701,6 +701,10 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "openSession",
+          "parameterTypes": []
         }
       ]
     },
@@ -714,10 +718,69 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.health.builtin.gpu.AdlKit$Session",
+      "methods": [
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "findAdapterIndex",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getCoreClockMhz",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getFanSpeedPercent",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getGpuUsage",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getMemoryClockMhz",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getPowerDraw",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getTemperature",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.health.builtin.gpu.NvmlKit",
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "release",
+          "parameterTypes": []
+        },
+        {
+          "name": "retain",
           "parameterTypes": []
         }
       ]
@@ -727,6 +790,19 @@
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.hardware.CentralProcessor",
+      "methods": [
+        {
+          "name": "createStatsSession",
+          "parameterTypes": []
+        },
+        {
+          "name": "getProcessorCaches",
           "parameterTypes": []
         }
       ]
@@ -1415,6 +1491,37 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor$QueryingCpuStats",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor"
+          ]
+        },
+        {
+          "name": "queryContextSwitches",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryCurrentFreq",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryInterrupts",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryProcessorCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySystemCpuLoadTicks",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.health.builtin.hardware.common.AbstractComputerSystem",
       "fields": [
         {
@@ -1440,6 +1547,72 @@
         {
           "name": "toString",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.hardware.common.AbstractCpuStats",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "getContextSwitches",
+          "parameterTypes": []
+        },
+        {
+          "name": "getCurrentFreq",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInterrupts",
+          "parameterTypes": []
+        },
+        {
+          "name": "getProcessorCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSystemCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "isClosed",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryContextSwitches",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryCurrentFreq",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryInterrupts",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryProcessorCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySystemCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "release",
+          "parameterTypes": []
+        }
+      ],
+      "fields": [
+        {
+          "name": "closed"
         }
       ]
     },
@@ -2298,6 +2471,44 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.health.builtin.hardware.common.DiskInfoCache",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.function.Predicate"
+          ]
+        },
+        {
+          "name": "get",
+          "parameterTypes": [
+            "java.util.Set",
+            "java.util.function.Function"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.hardware.common.DiskInfoCache$Snapshot",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Set",
+            "java.util.Map"
+          ]
+        },
+        {
+          "name": "details",
+          "parameterTypes": []
+        },
+        {
+          "name": "names",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.health.builtin.hardware.common.NoOpGpuStats",
       "fields": [
         {
@@ -2351,6 +2562,39 @@
         },
         {
           "name": "getVramUsed",
+          "parameterTypes": []
+        },
+        {
+          "name": "isClosed",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.hardware.CpuStats",
+      "methods": [
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "getContextSwitches",
+          "parameterTypes": []
+        },
+        {
+          "name": "getCurrentFreq",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInterrupts",
+          "parameterTypes": []
+        },
+        {
+          "name": "getProcessorCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSystemCpuLoadTicks",
           "parameterTypes": []
         },
         {
@@ -2706,6 +2950,55 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.health.builtin.hardware.GpuStats",
+      "methods": [
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "getCoreClockMhz",
+          "parameterTypes": []
+        },
+        {
+          "name": "getFanSpeedPercent",
+          "parameterTypes": []
+        },
+        {
+          "name": "getGpuTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "getGpuUsage",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMemoryClockMhz",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPowerDraw",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSharedMemoryUsed",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTemperature",
+          "parameterTypes": []
+        },
+        {
+          "name": "getVramUsed",
+          "parameterTypes": []
+        },
+        {
+          "name": "isClosed",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.health.builtin.hardware.GpuTicks",
       "fields": [
         {
@@ -2733,6 +3026,28 @@
         },
         {
           "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.hardware.GraphicsCard",
+      "methods": [
+        {
+          "name": "createStatsSession",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.hardware.HardwareAbstractionLayer",
+      "methods": [
+        {
+          "name": "getLogicalVolumeGroups",
+          "parameterTypes": []
+        },
+        {
+          "name": "getVirtualization",
           "parameterTypes": []
         }
       ]
@@ -3389,6 +3704,1412 @@
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.CgroupInfo",
+      "methods": [
+        {
+          "name": "getCpuPeriod",
+          "parameterTypes": []
+        },
+        {
+          "name": "getCpuQuota",
+          "parameterTypes": []
+        },
+        {
+          "name": "getCpuUsage",
+          "parameterTypes": []
+        },
+        {
+          "name": "getEffectiveCpus",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMemoryLimit",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMemoryUsage",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPidCurrent",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPidLimit",
+          "parameterTypes": []
+        },
+        {
+          "name": "getVersion",
+          "parameterTypes": []
+        },
+        {
+          "name": "isContainerized",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.common.AbstractOperatingSystem$UptimeFloor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "needsBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "next",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "nextAt",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "anchorTicks"
+        },
+        {
+          "name": "anchorUptimeNanos"
+        },
+        {
+          "name": "independent"
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.common.UpdateQueries",
+      "methods": [
+        {
+          "name": "classify",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.Set"
+          ]
+        },
+        {
+          "name": "classifyByAudit",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.String[]",
+            "java.util.function.Function"
+          ]
+        },
+        {
+          "name": "listFiles",
+          "parameterTypes": [
+            "java.io.File"
+          ]
+        },
+        {
+          "name": "query",
+          "parameterTypes": [
+            "long",
+            "java.lang.String[]",
+            "java.util.function.Function",
+            "int[]"
+          ]
+        },
+        {
+          "name": "update",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "org.miaixz.bus.health.builtin.software.SoftwareUpdate$Classification",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.InternetProtocolStats",
+      "methods": [
+        {
+          "name": "getConnections",
+          "parameterTypes": []
+        },
+        {
+          "name": "getConnections",
+          "parameterTypes": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.builtin.software.OperatingSystem",
+      "methods": [
+        {
+          "name": "getAvailableUpdates",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInstalledApplications",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSystemBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSystemUptime",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.linux.software.LinuxAvailableUpdates",
+      "methods": [
+        {
+          "name": "apkLastChecked",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "aptLastChecked",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "dnfCacheDir",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "dnfLastChecked",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "pacmanLastChecked",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "parseApk",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "parseApt",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "parseDnf",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "parsePacman",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "parseZypper",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "queryAvailableUpdates",
+          "parameterTypes": [
+            "java.util.function.Supplier"
+          ]
+        },
+        {
+          "name": "zypperLastChecked",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.linux.software.LinuxOperatingSystem",
+      "methods": [
+        {
+          "name": "queryAvailableUpdates",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryInstalledApps",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryOldestProcessStartTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryUptime",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.mac.driver.PcbList",
+      "methods": [
+        {
+          "name": "isWithheld",
+          "parameterTypes": [
+            "byte[]",
+            "int"
+          ]
+        },
+        {
+          "name": "parse",
+          "parameterTypes": [
+            "byte[]",
+            "boolean"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "TCP_PCBLIST"
+        },
+        {
+          "name": "UDP_PCBLIST"
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.mac.Plist",
+      "methods": [
+        {
+          "name": "asArray",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "asDict",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "asString",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "decode",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "find",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "parse",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "parse",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.mac.software.MacInternetProtocolStats",
+      "methods": [
+        {
+          "name": "distinctConnections",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "getConnections",
+          "parameterTypes": []
+        },
+        {
+          "name": "getConnections",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "getTCPv4Stats",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTCPv6Stats",
+          "parameterTypes": []
+        },
+        {
+          "name": "getUDPv4Stats",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryEstablished",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryPcbList",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "sumUnsigned",
+          "parameterTypes": [
+            "int[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.mac.software.MacOperatingSystemJNA",
+      "methods": [
+        {
+          "name": "getInternetProtocolStats",
+          "parameterTypes": []
+        },
+        {
+          "name": "nativeBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryProcessorSetThreadCount",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryUptime",
+          "parameterTypes": []
+        },
+        {
+          "name": "sumProcessThreadCounts",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.mac.software.MacOSProcess",
+      "methods": [
+        {
+          "name": "environmentEntries",
+          "parameterTypes": [
+            "byte[]",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "parseProcArgs",
+          "parameterTypes": [
+            "byte[]",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer",
+      "methods": [
+        {
+          "name": "queryCpuRows",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryDiskRows",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryIpRows",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryNetworkRows",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryProcessRow",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "queryProcessRows",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$CpuRow",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "busy_stolen_purr",
+          "parameterTypes": []
+        },
+        {
+          "name": "idle",
+          "parameterTypes": []
+        },
+        {
+          "name": "idle_stolen_purr",
+          "parameterTypes": []
+        },
+        {
+          "name": "ioWait",
+          "parameterTypes": []
+        },
+        {
+          "name": "sys",
+          "parameterTypes": []
+        },
+        {
+          "name": "user",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$DiskRow",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "bsize",
+          "parameterTypes": []
+        },
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "qdepth",
+          "parameterTypes": []
+        },
+        {
+          "name": "rblks",
+          "parameterTypes": []
+        },
+        {
+          "name": "size",
+          "parameterTypes": []
+        },
+        {
+          "name": "time",
+          "parameterTypes": []
+        },
+        {
+          "name": "wblks",
+          "parameterTypes": []
+        },
+        {
+          "name": "xfers",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$IpRow",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.health.builtin.software.InternetProtocolStats$TcpStats",
+            "org.miaixz.bus.health.builtin.software.InternetProtocolStats$UdpStats"
+          ]
+        },
+        {
+          "name": "tcp",
+          "parameterTypes": []
+        },
+        {
+          "name": "udp",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$NetworkRow",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "byte",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "bitrate",
+          "parameterTypes": []
+        },
+        {
+          "name": "collisions",
+          "parameterTypes": []
+        },
+        {
+          "name": "ibytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "ierrors",
+          "parameterTypes": []
+        },
+        {
+          "name": "if_iqdrops",
+          "parameterTypes": []
+        },
+        {
+          "name": "ipackets",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "obytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "oerrors",
+          "parameterTypes": []
+        },
+        {
+          "name": "opackets",
+          "parameterTypes": []
+        },
+        {
+          "name": "type",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer$ProcessRow",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "double",
+            "double"
+          ]
+        },
+        {
+          "name": "num_threads",
+          "parameterTypes": []
+        },
+        {
+          "name": "pid",
+          "parameterTypes": []
+        },
+        {
+          "name": "proc_real_mem_data",
+          "parameterTypes": []
+        },
+        {
+          "name": "proc_real_mem_text",
+          "parameterTypes": []
+        },
+        {
+          "name": "real_inuse",
+          "parameterTypes": []
+        },
+        {
+          "name": "scpu_time",
+          "parameterTypes": []
+        },
+        {
+          "name": "ucpu_time",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.hardware.AixHWDiskStore$DiskInfo",
+      "methods": [
+        {
+          "name": "complete",
+          "parameterTypes": []
+        },
+        {
+          "name": "model",
+          "parameterTypes": []
+        },
+        {
+          "name": "partitions",
+          "parameterTypes": []
+        },
+        {
+          "name": "serial",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.hardware.AixLogicalVolumeGroup",
+      "methods": [
+        {
+          "name": "getLogicalVolumeGroups",
+          "parameterTypes": []
+        },
+        {
+          "name": "parseSections",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryLogicalVolumeGroups",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.FunctionX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.aix.software.AixOperatingSystem$ProcessTable",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.SupplierX",
+            "java.util.function.IntFunction",
+            "long",
+            "java.util.function.LongSupplier"
+          ]
+        },
+        {
+          "name": "get",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getAll",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.bsd.Vmstat",
+      "methods": [
+        {
+          "name": "queryFreshSummary",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySummary",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.freebsd.software.FreeBsdAvailableUpdates",
+      "methods": [
+        {
+          "name": "parsePkgUpgrade",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "pkgLastChecked",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryAvailableUpdates",
+          "parameterTypes": [
+            "java.util.function.Supplier"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.freebsd.software.FreeBsdInstalledApps",
+      "methods": [
+        {
+          "name": "parsePkgQuery",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "queryInstalledApps",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.freebsd.software.FreeBsdOperatingSystem",
+      "methods": [
+        {
+          "name": "nativeBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryAvailableUpdates",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryInstalledApps",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryUptime",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.openbsd.software.OpenBsdInstalledApps",
+      "methods": [
+        {
+          "name": "parsePkgInfo",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.function.ToLongFunction"
+          ]
+        },
+        {
+          "name": "queryInstalledApps",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.solaris.hardware.SolarisHWDiskStore$DiskInfo",
+      "methods": [
+        {
+          "name": "model",
+          "parameterTypes": []
+        },
+        {
+          "name": "partitions",
+          "parameterTypes": []
+        },
+        {
+          "name": "serial",
+          "parameterTypes": []
+        },
+        {
+          "name": "size",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.solaris.software.SolarisAvailableUpdates",
+      "methods": [
+        {
+          "name": "pkgLastChecked",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryAvailableUpdates",
+          "parameterTypes": []
+        },
+        {
+          "name": "toUpdates",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.unix.solaris.software.SolarisInstalledApps",
+      "methods": [
+        {
+          "name": "parsePkgList",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "queryInstalledApps",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.driver.BootEventSelector",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "offer",
+          "parameterTypes": [
+            "int",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.driver.registry.HkeyPerformanceDataKit",
+      "methods": [
+        {
+          "name": "readPerfDataFromRegistry",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.hardware.LhmMetrics",
+      "methods": [
+        {
+          "name": "metricsUrl",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "parse",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "query",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "query",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "readBounded",
+          "parameterTypes": [
+            "java.io.Reader",
+            "int",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.hardware.LhmMetrics$Reading",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "double"
+          ]
+        },
+        {
+          "name": "getHardwareId",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMetric",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSensorName",
+          "parameterTypes": []
+        },
+        {
+          "name": "getValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.hardware.WindowsCentralProcessor",
+      "methods": [
+        {
+          "name": "createStatsSession",
+          "parameterTypes": []
+        },
+        {
+          "name": "currentFreqs",
+          "parameterTypes": [
+            "java.util.function.LongFunction"
+          ]
+        },
+        {
+          "name": "parseIdentifier",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryArmMidr",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryNTPower",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "queryPerformanceFreqs",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "queryProcessorUsageCounters",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.hardware.WindowsCentralProcessor$SingleCounter",
+      "methods": [
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "counter",
+          "parameterTypes": []
+        },
+        {
+          "name": "open",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.health.windows.PerfCounterQuery$PdhCounterProperty"
+          ]
+        },
+        {
+          "name": "query",
+          "parameterTypes": []
+        },
+        {
+          "name": "read",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.hardware.WindowsCentralProcessor$WindowsCpuStats",
+      "methods": [
+        {
+          "name": "queryContextSwitches",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryCurrentFreq",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryInterrupts",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryProcessorCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySystemCpuLoadTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "release",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.hardware.WindowsGraphicsCard",
+      "methods": [
+        {
+          "name": "createStatsSession",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.hardware.WindowsSensors",
+      "methods": [
+        {
+          "name": "getCpuTemperature",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "getCpuVoltage",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "getFanSpeeds",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.PerfCounterQuery",
+      "methods": [
+        {
+          "name": "queryValues",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryValuesFromPDH",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryValuesFromWMI",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.PerfCounterQuery$PdhCounterProperty",
+      "methods": [
+        {
+          "name": "getCounter",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInstance",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.PerfCounterQueryHandler",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "addCounterToQuery",
+          "parameterTypes": [
+            "org.miaixz.bus.health.windows.PerfDataKit$PerfCounter"
+          ]
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryCounter",
+          "parameterTypes": [
+            "org.miaixz.bus.health.windows.PerfDataKit$PerfCounter"
+          ]
+        },
+        {
+          "name": "queryCounterArray",
+          "parameterTypes": [
+            "org.miaixz.bus.health.windows.PerfDataKit$PerfCounter"
+          ]
+        },
+        {
+          "name": "queryValidCounter",
+          "parameterTypes": [
+            "org.miaixz.bus.health.windows.PerfDataKit$PerfCounter"
+          ]
+        },
+        {
+          "name": "removeAllCounters",
+          "parameterTypes": []
+        },
+        {
+          "name": "removeCounterFromQuery",
+          "parameterTypes": [
+            "org.miaixz.bus.health.windows.PerfDataKit$PerfCounter"
+          ]
+        },
+        {
+          "name": "updateQuery",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.PerfCounterWildcardQuery$PreparedQuery",
+      "methods": [
+        {
+          "name": "close",
+          "parameterTypes": []
+        },
+        {
+          "name": "read",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.PerfDataKit",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "addCounter",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference",
+            "java.lang.String",
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference"
+          ]
+        },
+        {
+          "name": "closeQuery",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference"
+          ]
+        },
+        {
+          "name": "createCounter",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "isValidStatus",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "openQuery",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference"
+          ]
+        },
+        {
+          "name": "queryCounter",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference"
+          ]
+        },
+        {
+          "name": "queryCounterArray",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference",
+            "boolean"
+          ]
+        },
+        {
+          "name": "querySecondCounter",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference"
+          ]
+        },
+        {
+          "name": "queryValidCounter",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference",
+            "boolean"
+          ]
+        },
+        {
+          "name": "readCounterSamples",
+          "parameterTypes": [
+            "com.sun.jna.Memory",
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "removeCounter",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference"
+          ]
+        },
+        {
+          "name": "updateQueryTimestamp",
+          "parameterTypes": [
+            "com.sun.jna.platform.win32.WinNT$HANDLEByReference"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.PerfDataKit$CounterSample",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "long"
+          ]
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.software.WindowsInternetProtocolStats",
+      "methods": [
+        {
+          "name": "getConnections",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.windows.software.WindowsOperatingSystem",
+      "methods": [
+        {
+          "name": "queryBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryInstalledApps",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySystemLog",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySystemUptime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryUptime",
           "parameterTypes": []
         }
       ]
@@ -4671,10 +6392,22 @@
       "type": "org.miaixz.bus.health.builtin.software.common.AbstractOperatingSystem",
       "fields": [
         {
+          "name": "availableUpdates"
+        },
+        {
           "name": "bitness"
         },
         {
+          "name": "bootTime"
+        },
+        {
+          "name": "installedApps"
+        },
+        {
           "name": "manufacturer"
+        },
+        {
+          "name": "uptimeFloor"
         }
       ],
       "methods": [
@@ -4745,11 +6478,29 @@
           ]
         },
         {
+          "name": "getSystemBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSystemUptime",
+          "parameterTypes": []
+        },
+        {
           "name": "getVersionInfo",
           "parameterTypes": []
         },
         {
+          "name": "parseBootTime",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "queryAvailableUpdates",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryBootTime",
           "parameterTypes": []
         },
         {
@@ -4757,12 +6508,47 @@
           "parameterTypes": []
         },
         {
+          "name": "queryKernBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryOldestProcessStartTime",
+          "parameterTypes": []
+        },
+        {
           "name": "queryPlatformBitness",
           "parameterTypes": []
         },
         {
+          "name": "querySystemBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryUptime",
+          "parameterTypes": []
+        },
+        {
+          "name": "resolveBootTime",
+          "parameterTypes": [
+            "long",
+            "long",
+            "java.util.function.LongSupplier",
+            "long"
+          ]
+        },
+        {
           "name": "toString",
           "parameterTypes": []
+        },
+        {
+          "name": "uptimeFromBootTime",
+          "parameterTypes": []
+        },
+        {
+          "name": "uptimeFromKernelBootTime",
+          "parameterTypes": [
+            "long"
+          ]
         }
       ]
     },
@@ -5699,6 +7485,20 @@
           ]
         },
         {
+          "name": "buildReport",
+          "parameterTypes": [
+            "java.util.function.Consumer"
+          ]
+        },
+        {
+          "name": "buildReport",
+          "parameterTypes": [
+            "org.miaixz.bus.health.builtin.hardware.HardwareAbstractionLayer",
+            "org.miaixz.bus.health.builtin.software.OperatingSystem",
+            "java.util.function.Consumer"
+          ]
+        },
+        {
           "name": "get",
           "parameterTypes": [
             "java.util.List"
@@ -5778,6 +7578,175 @@
           "name": "isValidInterface",
           "parameterTypes": [
             "java.net.NetworkInterface"
+          ]
+        },
+        {
+          "name": "printAvailableUpdates",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.software.AvailableUpdates"
+          ]
+        },
+        {
+          "name": "printBluetoothDevices",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printComputerSystem",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.hardware.ComputerSystem"
+          ]
+        },
+        {
+          "name": "printCpu",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.hardware.CentralProcessor"
+          ]
+        },
+        {
+          "name": "printDisks",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printDisplays",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printFileSystem",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.software.FileSystem"
+          ]
+        },
+        {
+          "name": "printGraphicsCards",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printInstalledApps",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printInternetProtocolStats",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.software.InternetProtocolStats"
+          ]
+        },
+        {
+          "name": "printLVgroups",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printMemory",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.hardware.GlobalMemory"
+          ]
+        },
+        {
+          "name": "printNetworkInterfaces",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printNetworkParameters",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.software.NetworkParams"
+          ]
+        },
+        {
+          "name": "printOperatingSystem",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.software.OperatingSystem"
+          ]
+        },
+        {
+          "name": "printPowerSources",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printPrinters",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printProcesses",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.software.OperatingSystem",
+            "org.miaixz.bus.health.builtin.hardware.GlobalMemory"
+          ]
+        },
+        {
+          "name": "printProcessor",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.hardware.CentralProcessor"
+          ]
+        },
+        {
+          "name": "printSensors",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.hardware.Sensors"
+          ]
+        },
+        {
+          "name": "printServices",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.software.OperatingSystem"
+          ]
+        },
+        {
+          "name": "printSoundCards",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printUsbDevices",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "printVirtualization",
+          "parameterTypes": [
+            "java.util.List",
+            "org.miaixz.bus.health.builtin.hardware.HardwareAbstractionLayer"
           ]
         },
         {
@@ -6632,6 +8601,19 @@
         {
           "name": "getSystemCpuLoadTicks",
           "parameterTypes": []
+        },
+        {
+          "name": "parseProcessorCpuLoadTicks",
+          "parameterTypes": [
+            "java.util.List",
+            "int"
+          ]
+        },
+        {
+          "name": "parseSystemCpuLoadTicks",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         }
       ]
     },
@@ -7220,6 +9202,10 @@
           ]
         },
         {
+          "name": "createStatsSession",
+          "parameterTypes": []
+        },
+        {
           "name": "getLogicalProcessorFromSyspath",
           "parameterTypes": [
             "java.lang.String",
@@ -7284,15 +9270,15 @@
           ]
         },
         {
-          "name": "parseCachesFromCpuinfo",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
           "name": "parseCacheType",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        },
+        {
+          "name": "parseCachesFromCpuinfo",
+          "parameterTypes": [
+            "java.util.List"
           ]
         },
         {
@@ -7302,7 +9288,17 @@
           ]
         },
         {
+          "name": "queryArmVendorFreq",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "queryContextSwitches",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryCpuFrequencyPaths",
           "parameterTypes": []
         },
         {
@@ -8219,6 +10215,14 @@
           "parameterTypes": []
         },
         {
+          "name": "signedByStatus",
+          "parameterTypes": [
+            "double",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
           "name": "timeFromRate",
           "parameterTypes": [
             "boolean",
@@ -9131,6 +11135,10 @@
             "java.lang.String",
             "java.lang.String"
           ]
+        },
+        {
+          "name": "packageDatabase",
+          "parameterTypes": []
         }
       ]
     },
@@ -9446,6 +11454,15 @@
           "parameterTypes": [
             "int",
             "org.miaixz.bus.health.linux.software.LinuxOperatingSystem"
+          ]
+        },
+        {
+          "name": "calculateStartTime",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long"
           ]
         },
         {
@@ -10483,6 +12500,55 @@
             "long",
             "java.lang.String"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.health.mac.hardware.MacGpuStats",
+      "methods": [
+        {
+          "name": "getTemperature",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSharedMemoryUsed",
+          "parameterTypes": []
+        },
+        {
+          "name": "getGpuTicks",
+          "parameterTypes": []
+        },
+        {
+          "name": "getVramUsed",
+          "parameterTypes": []
+        },
+        {
+          "name": "getGpuUsage",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPowerDraw",
+          "parameterTypes": []
+        },
+        {
+          "name": "getCoreClockMhz",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMemoryClockMhz",
+          "parameterTypes": []
+        },
+        {
+          "name": "getFanSpeedPercent",
+          "parameterTypes": []
+        },
+        {
+          "name": "isClosed",
+          "parameterTypes": []
+        },
+        {
+          "name": "close",
+          "parameterTypes": []
         }
       ]
     },
@@ -12055,47 +14121,9 @@
           "parameterTypes": []
         },
         {
-          "name": "extractBalancedInner",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "extractSimpleInner",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "extractTopLevelBlocks",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "parseDict",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "parseItems",
           "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "parseStringArray",
-          "parameterTypes": [
-            "java.lang.String"
+            "java.lang.Object"
           ]
         },
         {
@@ -12109,23 +14137,9 @@
           ]
         },
         {
-          "name": "readStringValue",
+          "name": "resolveVendor",
           "parameterTypes": [
             "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "startsWith",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "unescape",
-          "parameterTypes": [
             "java.lang.String"
           ]
         }
@@ -12146,10 +14160,6 @@
         },
         {
           "name": "getServices",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSystemUptime",
           "parameterTypes": []
         },
         {
@@ -12631,6 +14641,14 @@
           ]
         },
         {
+          "name": "multiplyDecimal",
+          "parameterTypes": [
+            "java.lang.String",
+            "long",
+            "long"
+          ]
+        },
+        {
           "name": "noLog",
           "parameterTypes": [
             "java.lang.String"
@@ -12661,6 +14679,13 @@
           ]
         },
         {
+          "name": "parseDHMSOrDefault",
+          "parameterTypes": [
+            "java.lang.String",
+            "long"
+          ]
+        },
+        {
           "name": "parseDateToEpoch",
           "parameterTypes": [
             "java.lang.String",
@@ -12683,13 +14708,6 @@
           "name": "parseDeviceIdToVendorProductSerial",
           "parameterTypes": [
             "java.lang.String"
-          ]
-        },
-        {
-          "name": "parseDHMSOrDefault",
-          "parameterTypes": [
-            "java.lang.String",
-            "long"
           ]
         },
         {
@@ -12718,6 +14736,12 @@
           ]
         },
         {
+          "name": "parseIPv6BytesToIntArray",
+          "parameterTypes": [
+            "byte[]"
+          ]
+        },
+        {
           "name": "parseIntArrayToIP",
           "parameterTypes": [
             "int[]"
@@ -12737,9 +14761,9 @@
           ]
         },
         {
-          "name": "parseIPv6BytesToIntArray",
+          "name": "parseIsoWeekDateToEpoch",
           "parameterTypes": [
-            "byte[]"
+            "java.lang.String"
           ]
         },
         {
@@ -12925,6 +14949,13 @@
           ]
         },
         {
+          "name": "strToLong",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        },
+        {
           "name": "stringToEnumMap",
           "parameterTypes": [
             "java.lang.Class",
@@ -12939,13 +14970,6 @@
             "java.util.List",
             "java.lang.String",
             "char"
-          ]
-        },
-        {
-          "name": "strToLong",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
           ]
         },
         {
@@ -12974,6 +14998,13 @@
         },
         {
           "name": "wildcardMatch",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "wildcardMatchSingle",
           "parameterTypes": [
             "java.lang.String",
             "java.lang.String"
@@ -13458,6 +15489,18 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "queryCpu",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryCpuAffinityMask",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryCpuTotal",
+          "parameterTypes": []
         }
       ]
     },
@@ -13466,6 +15509,10 @@
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryDiskStats",
           "parameterTypes": []
         }
       ]
@@ -13485,6 +15532,10 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "queryNetInterfaces",
+          "parameterTypes": []
         }
       ]
     },
@@ -13494,6 +15545,20 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "queryProcess",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "queryProcessCount",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryProcesses",
+          "parameterTypes": []
         }
       ]
     },
@@ -13502,6 +15567,10 @@
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryProtocols",
           "parameterTypes": []
         }
       ]
@@ -13575,6 +15644,10 @@
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "createStatsSession",
           "parameterTypes": []
         },
         {
@@ -13776,6 +15849,10 @@
         },
         {
           "name": "getDiskStores",
+          "parameterTypes": []
+        },
+        {
+          "name": "getLogicalVolumeGroups",
           "parameterTypes": []
         },
         {
@@ -14126,10 +16203,6 @@
           "parameterTypes": []
         },
         {
-          "name": "bootTimeSeconds",
-          "parameterTypes": []
-        },
-        {
           "name": "getCurrentThread",
           "parameterTypes": []
         },
@@ -14170,14 +16243,6 @@
           "parameterTypes": []
         },
         {
-          "name": "getSystemBootTime",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSystemUptime",
-          "parameterTypes": []
-        },
-        {
           "name": "getThreadCount",
           "parameterTypes": []
         },
@@ -14194,6 +16259,10 @@
           "parameterTypes": [
             "int"
           ]
+        },
+        {
+          "name": "queryBootTime",
+          "parameterTypes": []
         },
         {
           "name": "queryChildProcesses",
@@ -14666,6 +16735,11 @@
           "name": "querySensors",
           "parameterTypes": []
         }
+      ],
+      "fields": [
+        {
+          "name": "SYSTAT_AB_SENSORS"
+        }
       ]
     },
     {
@@ -14687,6 +16761,12 @@
           "name": "maxCapacity"
         },
         {
+          "name": "powerUsageRate"
+        },
+        {
+          "name": "state"
+        },
+        {
           "name": "temperature"
         },
         {
@@ -14699,6 +16779,20 @@
           "parameterTypes": [
             "double",
             "double",
+            "double",
+            "org.miaixz.bus.health.builtin.hardware.PowerSource$CapacityUnits",
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "double",
+            "double",
+            "double",
+            "int",
             "double",
             "org.miaixz.bus.health.builtin.hardware.PowerSource$CapacityUnits",
             "int",
@@ -14724,6 +16818,14 @@
         },
         {
           "name": "getMaxCapacity",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPowerUsageRate",
+          "parameterTypes": []
+        },
+        {
+          "name": "getState",
           "parameterTypes": []
         },
         {
@@ -15170,6 +17272,10 @@
         },
         {
           "name": "queryPagesOut",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySwapInfoUsedPages",
           "parameterTypes": []
         },
         {
@@ -15691,6 +17797,10 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "createStatsSession",
+          "parameterTypes": []
         }
       ]
     },
@@ -15953,15 +18063,25 @@
           ]
         },
         {
-          "name": "getPowerSource",
+          "name": "buildPowerSource",
           "parameterTypes": [
             "java.lang.String",
-            "java.util.List"
+            "org.miaixz.bus.health.unix.bsd.Systat$BatteryFields",
+            "int",
+            "int",
+            "int",
+            "int"
           ]
         },
         {
           "name": "getPowerSources",
           "parameterTypes": []
+        },
+        {
+          "name": "parseApm",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         },
         {
           "name": "queryPowerSources",
@@ -16199,14 +18319,6 @@
           "parameterTypes": []
         },
         {
-          "name": "getSystemBootTime",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSystemUptime",
-          "parameterTypes": []
-        },
-        {
           "name": "getThreadCount",
           "parameterTypes": []
         },
@@ -16225,6 +18337,10 @@
           ]
         },
         {
+          "name": "queryBootTime",
+          "parameterTypes": []
+        },
+        {
           "name": "queryChildProcesses",
           "parameterTypes": [
             "int"
@@ -16241,11 +18357,11 @@
           "parameterTypes": []
         },
         {
-          "name": "queryManufacturer",
+          "name": "queryInstalledApps",
           "parameterTypes": []
         },
         {
-          "name": "querySystemBootTime",
+          "name": "queryManufacturer",
           "parameterTypes": []
         }
       ]
@@ -16730,6 +18846,12 @@
           ]
         },
         {
+          "name": "parseIncluded",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "parseTcpState",
           "parameterTypes": [
             "java.lang.String"
@@ -16760,19 +18882,15 @@
           ]
         },
         {
-          "name": "queryTcpnetstat",
-          "parameterTypes": []
-        },
-        {
-          "name": "queryTcpnetstat",
+          "name": "queryTcpStats",
           "parameterTypes": [
-            "java.util.List"
+            "java.lang.String"
           ]
         },
         {
           "name": "queryTcpStats",
           "parameterTypes": [
-            "java.lang.String"
+            "java.util.List"
           ]
         },
         {
@@ -16783,7 +18901,11 @@
           ]
         },
         {
-          "name": "queryTcpStats",
+          "name": "queryTcpnetstat",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryTcpnetstat",
           "parameterTypes": [
             "java.util.List"
           ]
@@ -16874,6 +18996,24 @@
           "parameterTypes": [
             "org.miaixz.bus.health.unix.shared.jna.CLibrary",
             "int",
+            "long"
+          ]
+        },
+        {
+          "name": "open",
+          "parameterTypes": [
+            "org.miaixz.bus.health.unix.shared.jna.CLibrary",
+            "int",
+            "long",
+            "int"
+          ]
+        },
+        {
+          "name": "readArgsEnv",
+          "parameterTypes": [
+            "int",
+            "long",
+            "long",
             "long"
           ]
         },
@@ -17278,6 +19418,36 @@
         {
           "name": "getTimeStamp",
           "parameterTypes": []
+        },
+        {
+          "name": "parseIfconfigAll",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "parseMediaRate",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "parseMediaSpeed",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "parseNetstatAll",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "parseOperStatus",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         },
         {
           "name": "updateAttributes",
@@ -19040,6 +21210,10 @@
           ]
         },
         {
+          "name": "createStatsSession",
+          "parameterTypes": []
+        },
+        {
           "name": "getProcessorID",
           "parameterTypes": [
             "java.lang.String",
@@ -19583,6 +21757,12 @@
           ]
         },
         {
+          "name": "capacity",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
           "name": "getPowerSource",
           "parameterTypes": [
             "java.lang.String"
@@ -19859,14 +22039,6 @@
           "parameterTypes": []
         },
         {
-          "name": "getSystemBootTime",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSystemUptime",
-          "parameterTypes": []
-        },
-        {
           "name": "getThreadCount",
           "parameterTypes": []
         },
@@ -19883,10 +22055,18 @@
           "parameterTypes": []
         },
         {
+          "name": "queryAvailableUpdates",
+          "parameterTypes": []
+        },
+        {
           "name": "queryBitness",
           "parameterTypes": [
             "int"
           ]
+        },
+        {
+          "name": "queryBootTime",
+          "parameterTypes": []
         },
         {
           "name": "queryChildProcesses",
@@ -19905,11 +22085,19 @@
           "parameterTypes": []
         },
         {
+          "name": "queryInstalledApps",
+          "parameterTypes": []
+        },
+        {
           "name": "queryManufacturer",
           "parameterTypes": []
         },
         {
-          "name": "querySystemBootTime",
+          "name": "querySnaptimeUptime",
+          "parameterTypes": []
+        },
+        {
+          "name": "queryUptime",
           "parameterTypes": []
         }
       ]
@@ -21827,6 +24015,28 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "buildGpuHardwareWmiClassName",
+          "parameterTypes": []
+        },
+        {
+          "name": "buildSensorWmiClassNameWithWhere",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryGpuHardware",
+          "parameterTypes": []
+        },
+        {
+          "name": "querySensors",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
         }
       ]
     },
@@ -25203,6 +27413,31 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "alignSamples",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.Enum[]",
+            "java.lang.String",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "prepare",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "queryCounterArrays",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.Enum[]",
+            "java.lang.String",
+            "java.lang.String"
+          ]
         },
         {
           "name": "queryInstancesAndValues",

@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Triplet;
@@ -62,6 +63,8 @@ public class Systat {
     public static BatteryFields parseBatteryFields(String name, List<String> systatLines) {
         double voltage = -1d;
         double amperage = 0d;
+        double powerUsageRate = 0d;
+        int state = -1;
         double temperature = 0d;
         PowerSource.CapacityUnits capacityUnits = PowerSource.CapacityUnits.RELATIVE;
         int currentCapacity = 0;
@@ -73,24 +76,31 @@ public class Systat {
                 if (split[0].contains("volt0") || (split[0].contains("volt") && line.contains("current"))) {
                     voltage = Parsing.parseDoubleOrDefault(split[1], -1d);
                 } else if (split[0].contains("current0")) {
-                    amperage = Parsing.parseDoubleOrDefault(split[1], 0d);
+                    amperage = Parsing.parseDoubleOrDefault(split[1], 0d) * Normal._1000;
+                } else if (split[0].contains("power0")) {
+                    powerUsageRate = Parsing.parseDoubleOrDefault(split[1], 0d) * Normal._1000;
+                } else if (split[0].contains("raw0")) {
+                    state = Parsing.parseIntOrDefault(split[1], -1);
                 } else if (split[0].contains("temp0")) {
                     temperature = Parsing.parseDoubleOrDefault(split[1], 0d);
                 } else if (split[0].contains("watthour") || split[0].contains("amphour")) {
                     capacityUnits = split[0].contains("watthour") ? PowerSource.CapacityUnits.MWH
                             : PowerSource.CapacityUnits.MAH;
                     if (line.contains("remaining")) {
-                        currentCapacity = (int) (1000d * Parsing.parseDoubleOrDefault(split[1], 0d));
+                        currentCapacity = (int) Math
+                                .min(Parsing.multiplyDecimal(split[1], Normal._1000, 0L), Integer.MAX_VALUE);
                     } else if (line.contains("full")) {
-                        maxCapacity = (int) (1000d * Parsing.parseDoubleOrDefault(split[1], 0d));
+                        maxCapacity = (int) Math
+                                .min(Parsing.multiplyDecimal(split[1], Normal._1000, 0L), Integer.MAX_VALUE);
                     } else if (line.contains("new") || line.contains("design")) {
-                        designCapacity = (int) (1000d * Parsing.parseDoubleOrDefault(split[1], 0d));
+                        designCapacity = (int) Math
+                                .min(Parsing.multiplyDecimal(split[1], Normal._1000, 0L), Integer.MAX_VALUE);
                     }
                 }
             }
         }
-        return new BatteryFields(voltage, amperage, temperature, capacityUnits, currentCapacity, maxCapacity,
-                designCapacity);
+        return new BatteryFields(voltage, amperage, powerUsageRate, state, temperature, capacityUnits, currentCapacity,
+                maxCapacity, designCapacity);
     }
 
     /**
@@ -215,6 +225,14 @@ public class Systat {
          * The amperage value.
          */
         private final double amperage;
+        /**
+         * Power magnitude in milliwatts for energy-based batteries.
+         */
+        private final double powerUsageRate;
+        /**
+         * ACPI battery status bits, or -1 when unavailable.
+         */
+        private final int state;
 
         /**
          * The temperature value.
@@ -254,6 +272,26 @@ public class Systat {
          */
         public BatteryFields(double voltage, double amperage, double temperature,
                 PowerSource.CapacityUnits capacityUnits, int currentCapacity, int maxCapacity, int designCapacity) {
+            this(voltage, amperage, 0d, -1, temperature, capacityUnits, currentCapacity, maxCapacity, designCapacity);
+        }
+
+        /**
+         * Captures the sensor readings and the corresponding ACPI battery status.
+         *
+         * @param voltage         Terminal voltage in volts.
+         * @param amperage        Current in milliamperes.
+         * @param powerUsageRate  Power in milliwatts.
+         * @param state           Battery status bits, or -1 if unavailable.
+         * @param temperature     Temperature in degrees Celsius.
+         * @param capacityUnits   Units of the capacity readings.
+         * @param currentCapacity Remaining capacity.
+         * @param maxCapacity     Last full capacity.
+         * @param designCapacity  Rated capacity.
+         */
+        private BatteryFields(double voltage, double amperage, double powerUsageRate, int state, double temperature,
+                PowerSource.CapacityUnits capacityUnits, int currentCapacity, int maxCapacity, int designCapacity) {
+            this.powerUsageRate = powerUsageRate;
+            this.state = state;
             this.voltage = voltage;
             this.amperage = amperage;
             this.temperature = temperature;
@@ -306,6 +344,24 @@ public class Systat {
          */
         public int getMaxCapacity() {
             return maxCapacity;
+        }
+
+        /**
+         * Returns the magnitude reported by the power sensor.
+         *
+         * @return Power in milliwatts, or zero if absent.
+         */
+        public double getPowerUsageRate() {
+            return powerUsageRate;
+        }
+
+        /**
+         * Returns the ACPI battery state.
+         *
+         * @return The discharge, charge and critical flags, or -1 if absent.
+         */
+        public int getState() {
+            return state;
         }
 
         /**

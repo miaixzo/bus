@@ -77,11 +77,6 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
      */
     private static final boolean ALLOW_KSTAT2 = Builder.get(Builder._UNIX_SOLARIS_ALLOWKSTAT2, true);
 
-    /**
-     * The BOOTTIME constant.
-     */
-    private static final long BOOTTIME = querySystemBootTime();
-
     static {
         String[] split = Pattern.SPACES_PATTERN.split(Executor.getFirstAnswer("uname -rv"));
         VERSION = split[0];
@@ -105,7 +100,7 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
      * The uptimeSupplier value.
      */
     private final SupplierX<Long> uptimeSupplier = Memoizer
-            .memoize(SolarisOperatingSystem::queryUptime, Memoizer.defaultExpiration());
+            .memoize(SolarisOperatingSystem::querySnaptimeUptime, Memoizer.defaultExpiration());
 
     /**
      * Creates a new SolarisOperatingSystem instance.
@@ -224,22 +219,12 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
      * Returns the system uptime.
      *
      * @return the get system uptime result
      */
     @Override
-    public long getSystemUptime() {
+    protected long queryUptime() {
         return uptimeSupplier.get();
     }
 
@@ -477,7 +462,8 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
      *
      * @return the query system boot time result
      */
-    private static long querySystemBootTime() {
+    @Override
+    protected long queryBootTime() {
         if (HAS_KSTAT2) {
             Object[] results = KstatKit.queryKstat2("kstat:/misc/unix/system_misc", "boot_time");
             if (results[0] != null) {
@@ -490,7 +476,7 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
                 return KstatKit.dataLookupLong(ksp, "boot_time");
             }
         }
-        return System.currentTimeMillis() / 1000L;
+        return 0L;
     }
 
     /**
@@ -498,7 +484,7 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
      *
      * @return the query uptime result
      */
-    private static long queryUptime() {
+    private static long querySnaptimeUptime() {
         if (HAS_KSTAT2) {
             Object[] results = KstatKit.queryKstat2("kstat:/misc/unix/system_misc", "snaptime");
             if (results[0] != null) {

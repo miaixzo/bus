@@ -178,7 +178,13 @@ public class WindowsGraphicsCard extends AbstractGraphicsCard {
         List<GraphicsCard> cardList = new ArrayList<>();
 
         int index = 1;
-        String[] keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, DISPLAY_DEVICES_REGISTRY_PATH);
+        String[] keys;
+        try {
+            keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, DISPLAY_DEVICES_REGISTRY_PATH);
+        } catch (Win32Exception e) {
+            Logger.debug(false, "Health", "Failed to enumerate graphics card registry keys", e);
+            keys = new String[0];
+        }
         for (String key : keys) {
             if (!key.startsWith(Symbol.ZERO)) {
                 continue;
@@ -260,10 +266,7 @@ public class WindowsGraphicsCard extends AbstractGraphicsCard {
                     cardList.add(card);
                 }
             } catch (Win32Exception e) {
-                if (e.getErrorCode() != WinError.ERROR_ACCESS_DENIED) {
-                    // Ignore access denied errors, re-throw others
-                    throw e;
-                }
+                Logger.debug(false, "Health", "Failed to read graphics card registry key {}", key, e);
             }
         }
 

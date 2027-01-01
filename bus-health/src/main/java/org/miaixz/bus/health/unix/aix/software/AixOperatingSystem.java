@@ -22,7 +22,6 @@ package org.miaixz.bus.health.unix.aix.software;
 import java.io.File;
 import java.util.*;
 import java.util.Map.Entry;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntFunction;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
@@ -60,11 +59,6 @@ import org.miaixz.bus.health.unix.shared.jna.AixLibc;
  */
 @ThreadSafe
 public class AixOperatingSystem extends AbstractOperatingSystem {
-
-    /**
-     * The BOOT_TIME_SECONDS value.
-     */
-    private static final AtomicLong BOOT_TIME_SECONDS = new AtomicLong(0L);
 
     /**
      * The config value.
@@ -239,19 +233,8 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
      * @return the get system boot time result
      */
     @Override
-    public long getSystemBootTime() {
-        return bootTimeSeconds();
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        long bootTime = bootTimeSeconds();
-        return bootTime > 0L ? System.currentTimeMillis() / 1000L - bootTime : 0L;
+    protected long queryBootTime() {
+        return querySystemBootTimeMillis() / Normal._1000;
     }
 
     /**
@@ -405,24 +388,6 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
             return nowMillis - upTimeMillis;
         }
         return whoBootTimeMillis >= 1000L ? whoBootTimeMillis : 0L;
-    }
-
-    /**
-     * Returns the cached boot time, querying it on first use and after a failed query.
-     *
-     * @return boot time in seconds since the epoch, or {@code 0} if unavailable
-     */
-    private static long bootTimeSeconds() {
-        long cached = BOOT_TIME_SECONDS.get();
-        if (cached > 0L) {
-            return cached;
-        }
-        long queried = querySystemBootTimeMillis() / 1000L;
-        if (queried > 0L) {
-            BOOT_TIME_SECONDS.compareAndSet(0L, queried);
-            return BOOT_TIME_SECONDS.get();
-        }
-        return 0L;
     }
 
     /**

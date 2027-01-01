@@ -306,14 +306,14 @@ public interface OperatingSystem {
     /**
      * Get Unix time of boot.
      *
-     * @return The approximate time at which the system booted, in seconds since the Unix epoch.
+     * @return The estimated boot time in epoch seconds, or zero if unknown.
      */
     long getSystemBootTime();
 
     /**
      * Get the System up time (time since boot).
      *
-     * @return Number of seconds since boot.
+     * @return Nondecreasing seconds since boot, or zero if unknown.
      */
     long getSystemUptime();
 

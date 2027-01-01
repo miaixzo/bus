@@ -809,7 +809,8 @@ public interface CentralProcessor {
          * @param type          the type
          */
         public ProcessorCache(int level, int associativity, int lineSize, long cacheSize, Type type) {
-            this((byte) level, (byte) associativity, (short) lineSize, (int) cacheSize, type);
+            this((byte) level, (byte) associativity, (short) lineSize, (int) Math.min(cacheSize, Integer.MAX_VALUE),
+                    type);
         }
 
         /**

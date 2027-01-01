@@ -61,6 +61,28 @@ import org.miaixz.bus.logger.Logger;
 public class MacOSProcess extends AbstractOSProcess {
 
     /**
+     * Last reliable marker in the kernel's dynamic linker strings.
+     */
+    private static final String KERNEL_ANCHOR = "main_stack=";
+    /**
+     * Pointer mask immediately preceding the stack marker.
+     */
+    private static final String KERNEL_PTR_MUNGE = "ptr_munge=";
+    /**
+     * Allocator flag that may also appear in the user environment.
+     */
+    private static final String KERNEL_NANO_ZONE = "MallocNanoZone=1";
+    /**
+     * Kernel prefix for the preemption-free zone.
+     */
+    private static final String KERNEL_PFZ = "pfz=0x";
+    /**
+     * Ordered kernel entries that can precede the stack marker.
+     */
+    private static final List<String> KERNEL_STRINGS_BEFORE_ANCHOR = List
+            .of(KERNEL_PFZ, KERNEL_NANO_ZONE, "stack_guard=0x", "malloc_entropy=0x");
+
+    /**
      * The ARGMAX constant.
      */
     private static final int ARGMAX = SysctlKit.sysctl("kern.argmax", 0);
@@ -915,23 +937,11 @@ public class MacOSProcess extends AbstractOSProcess {
                     args.add(decode(procargs, offset, end));
                     offset = end + 1;
                 }
-                while (offset < limit) {
-                    while (offset < limit && procargs[offset] == 0) {
-                        offset++;
-                    }
-                    if (offset >= limit) {
-                        break;
-                    }
-                    int end = nextNull(procargs, offset, limit);
-                    if (end == limit) {
-                        break;
-                    }
-                    String entry = decode(procargs, offset, end);
+                for (String entry : environmentEntries(procargs, offset, limit)) {
                     int idx = entry.indexOf(Symbol.C_EQUAL);
                     if (idx > 0) {
                         env.put(entry.substring(0, idx), entry.substring(idx + 1));
                     }
-                    offset = end + 1;
                 }
             }
         }
@@ -1069,6 +1079,58 @@ public class MacOSProcess extends AbstractOSProcess {
                 }
             }
         }
+    }
+
+    /**
+     * Returns the null-terminated entries in {@code [from, limit)}, without the kernel's strings at the end.
+     * <p>
+     * The kernel's strings always follow the complete environment, so they are found from the end: a variable that
+     * looks like one of them does not cut off the variables after it.
+     */
+    private static List<String> environmentEntries(byte[] buf, int from, int limit) {
+        List<String> entries = new ArrayList<>();
+        // The number of nulls in front of each entry
+        List<Integer> gaps = new ArrayList<>();
+        int anchor = -1;
+        int offset = from;
+        while (offset < limit) {
+            int start = offset;
+            while (start < limit && buf[start] == 0) {
+                start++;
+            }
+            int end = nextNull(buf, start, limit);
+            if (end == limit) {
+                // Nothing left, or unterminated: a truncated value is worse than a missing one
+                break;
+            }
+            String entry = decode(buf, start, end);
+            if (entry.startsWith(KERNEL_ANCHOR)) {
+                anchor = entries.size();
+            }
+            entries.add(entry);
+            gaps.add(start - offset);
+            offset = end;
+        }
+        if (anchor < 0) {
+            return entries;
+        }
+        int beforeAnchor = Math.max(anchor - 1, 0);
+        int size = entries.get(beforeAnchor).startsWith(KERNEL_PTR_MUNGE) ? beforeAnchor : anchor;
+        // Drop the strings between the environment and the anchor that the process has not cleared, each at most once
+        for (int i = KERNEL_STRINGS_BEFORE_ANCHOR.size() - 1; i >= 0 && size > 0; i--) {
+            String kernelString = KERNEL_STRINGS_BEFORE_ANCHOR.get(i);
+            // The process clears these strings in order, so nothing after one that is still there has been cleared
+            boolean fromKernel = entries.get(size - 1).startsWith(kernelString) && gaps.get(size) == 1;
+            if (KERNEL_NANO_ZONE.equals(kernelString)) {
+                // This one is never cleared. The kernel's own always follows pfz, or the nulls that are left of it.
+                fromKernel = entries.get(size - 1).equals(kernelString) && (gaps.get(size - 1) >= Normal._8
+                        || (fromKernel && size > 1 && entries.get(size - 2).startsWith(KERNEL_PFZ)));
+            }
+            if (fromKernel) {
+                size--;
+            }
+        }
+        return entries.subList(0, size);
     }
 
 }

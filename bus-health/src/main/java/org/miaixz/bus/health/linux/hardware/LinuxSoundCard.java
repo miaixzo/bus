@@ -22,7 +22,8 @@ package org.miaixz.bus.health.linux.hardware;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.lang.Normal;
@@ -141,27 +142,25 @@ final class LinuxSoundCard extends AbstractSoundCard {
     }
 
     /**
-     * Retrieves the name of the sound card by :
-     * <ol>
-     * <li>Reading the <b>id</b> file and comparing each id with the card id present in the <b>cards</b> file</li>
-     * <li>If the id and the card name matches , then it assigns that name to {@literal cardName}</li>
-     * </ol>
+     * Header of an ALSA card entry, excluding continuation lines.
+     */
+    private static final Pattern CARD_HEADER = Pattern.compile("\\s*+\\d++\\s++\\[([^]]++)\\]\\s*+:\\s*+(.*)");
+
+    /**
+     * Retrieves the card name by matching the complete ID in the ALSA header.
      *
      * @param file The sound card File.
      * @return The name of the sound card.
      */
     private static String getCardName(File file) {
-        String cardName = "Not Found..";
-        Map<String, String> cardNamePairs = Builder
-                .getKeyValueMapFromFile(ProcPath.ASOUND + Symbol.SLASH + CARDS_FILE, Symbol.COLON);
         String cardId = Builder.getStringFromFile(file.getPath() + Symbol.SLASH + ID_FILE);
-        for (Map.Entry<String, String> entry : cardNamePairs.entrySet()) {
-            if (entry.getKey().contains(cardId)) {
-                cardName = entry.getValue();
-                return cardName;
+        for (String line : Builder.readFile(ProcPath.ASOUND + Symbol.SLASH + CARDS_FILE, false)) {
+            Matcher header = CARD_HEADER.matcher(line);
+            if (header.matches() && cardId.equals(header.group(1).trim())) {
+                return header.group(2).trim();
             }
         }
-        return cardName;
+        return "Not Found..";
     }
 
     /**

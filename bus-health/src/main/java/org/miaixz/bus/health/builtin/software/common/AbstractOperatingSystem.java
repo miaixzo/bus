@@ -20,14 +20,20 @@
 package org.miaixz.bus.health.builtin.software.common;
 
 import java.util.*;
+import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.health.Builder;
+import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
+import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.Platform;
 import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 import org.miaixz.bus.health.builtin.software.AvailableUpdates;
@@ -40,6 +46,16 @@ import org.miaixz.bus.health.builtin.software.OperatingSystem;
  * @author Kimi Liu
  */
 public abstract class AbstractOperatingSystem implements OperatingSystem {
+
+    /**
+     * Boot timestamp shared by all queries on this instance.
+     */
+    private final SupplierX<Long> bootTime = Memoizer.memoize(this::querySystemBootTime);
+
+    /**
+     * Monotonic lower bound for uptime, independent of wall-clock corrections.
+     */
+    private final UptimeFloor uptimeFloor = new UptimeFloor();
 
     /**
      * The USE_WHO_COMMAND constant.
@@ -355,6 +371,255 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         // if 32-bit JVM running on 64-bit OS
         int jvmBitness = System.getProperty("os.arch").contains("64") ? 64 : 32;
         return queryBitness(jvmBitness);
+    }
+
+    /**
+     * Returns the resolved boot time in epoch seconds, or zero if unavailable.
+     *
+     * <p>
+     * The boot time is resolved once, on the first call, by {@link #resolveBootTime}, and every later call returns the
+     * same value.
+     *
+     * @return The stable boot timestamp in seconds.
+     */
+    @Override
+    public long getSystemBootTime() {
+        return bootTime.get();
+    }
+
+    /**
+     * Reports elapsed seconds since boot without moving backwards.
+     *
+     * <p>
+     * The uptime comes from {@link #queryUptime()} where the platform has a source of its own, and otherwise from the
+     * current time less {@link #getSystemBootTime()}; once that source has answered, a failed read is not replaced by
+     * the second form. It never decreases from one call to the next: when the source reads lower than the last value
+     * returned, as the second form does when the clock is set back, the uptime continues from that value by the time
+     * elapsed since.
+     *
+     * @return The monotonic uptime in seconds, or zero if unknown.
+     */
+    @Override
+    public long getSystemUptime() {
+        long independentUptime = queryUptime();
+        // Computed outside the floor's lock, since resolving the boot time takes the memoizer's lock and then the
+        // floor's, and only if the floor would use it, so that a failed read does not fix the boot time needlessly
+        long fromBootTime = independentUptime > 0L || !uptimeFloor.needsBootTime() ? 0L : uptimeFromBootTime();
+        return uptimeFloor.next(independentUptime, fromBootTime);
+    }
+
+    /**
+     * Derives elapsed seconds from the cached boot time.
+     *
+     * @return The wall-clock estimate, or zero if boot time is unknown.
+     */
+    private long uptimeFromBootTime() {
+        long boot = getSystemBootTime();
+        return boot > 0L ? System.currentTimeMillis() / Normal._1000 - boot : 0L;
+    }
+
+    /**
+     * Queries the boot time as the operating system reports it.
+     * <p>
+     * Implementations report what they read, or 0 if they cannot read it, and leave substitutes to
+     * {@link #resolveBootTime}: they should not fall back to the current time.
+     *
+     * @return the boot time in seconds since the epoch, or 0 if it is unavailable
+     */
+    protected long queryBootTime() {
+        return 0L;
+    }
+
+    /**
+     * Queries the time since boot from a source that setting the wall clock does not disturb, such as a kernel counter.
+     * <p>
+     * The default reports none, so that the uptime is computed from the boot time, and a forward clock step that is
+     * later corrected leaves it high by the step until the process ends, since it never decreases. A platform that has
+     * such a source overrides this, and its value is also the preferred substitute when the boot time cannot be read.
+     *
+     * @return the time since boot in seconds, or 0 if the platform has no such source or it cannot be read
+     */
+    protected long queryUptime() {
+        return 0L;
+    }
+
+    /**
+     * Queries the start time of the oldest running process, the last substitute for a boot time that cannot be read.
+     * <p>
+     * The default reads every process. A start time within the last second is skipped: it is what an implementation
+     * reports when it cannot read one, and no running system booted that recently. A platform whose process start times
+     * are themselves derived from the boot time overrides this to return 0.
+     *
+     * @return the start time in seconds since the epoch, or 0 if none is known
+     */
+    protected long queryOldestProcessStartTime() {
+        long cutoff = System.currentTimeMillis() - Normal._1000;
+        long oldest = Long.MAX_VALUE;
+        for (OSProcess p : queryAllProcesses()) {
+            long start = p.getStartTime();
+            if (start > 0L && start < cutoff && start < oldest) {
+                oldest = start;
+            }
+        }
+        return oldest == Long.MAX_VALUE ? 0L : oldest / Normal._1000;
+    }
+
+    /**
+     * Computes the uptime from a boot time that the kernel moves whenever the clock is set, as macOS and the BSDs do
+     * with {@code kern.boottime}, so that the difference is the kernel's own uptime.
+     *
+     * @param kernelBootTime the boot time just read from the kernel, in seconds since the epoch, or 0
+     * @return the time since boot in seconds, or 0 if the boot time is not after the epoch or is in the future
+     */
+    protected static long uptimeFromKernelBootTime(long kernelBootTime) {
+        long now = System.currentTimeMillis() / Normal._1000;
+        return kernelBootTime > 0L && kernelBootTime <= now ? now - kernelBootTime : 0L;
+    }
+
+    /**
+     * Anchors the independent uptime before resolving the boot timestamp.
+     *
+     * @return Epoch seconds at boot, or zero if no source is usable.
+     */
+    private long querySystemBootTime() {
+        long uptime = queryUptime();
+        // Sampled with the uptime, before a boot time lookup that may be slow, so that now less uptime is not late
+        long now = System.currentTimeMillis() / Normal._1000;
+        if (uptime > 0L) {
+            // Anchor the floor with this reading, so that a failed read that follows continues from it
+            uptimeFloor.next(uptime, 0L);
+        }
+        return resolveBootTime(queryBootTime(), uptime, this::queryOldestProcessStartTime, now);
+    }
+
+    /**
+     * Chooses a boot time from the sources available, in decreasing order of quality.
+     * <p>
+     * A reported boot time is used if it is after the epoch and not in the future. Failing that, the current time less
+     * an independent uptime, then the start of the oldest process, and finally 0, meaning unknown. The current time
+     * alone is never used, since it is certainly wrong.
+     *
+     * @param reportedBootTime the boot time the operating system reports, in seconds since the epoch, or 0
+     * @param uptime           the time since boot from an independent source, in seconds, or 0
+     * @param oldestProcess    supplies the start time of the oldest process in seconds since the epoch, or 0; only
+     *                         called if neither of the others is usable
+     * @param now              the current time in seconds since the epoch
+     * @return the boot time in seconds since the epoch, or 0 if it cannot be determined
+     */
+    protected static long resolveBootTime(long reportedBootTime, long uptime, LongSupplier oldestProcess, long now) {
+        if (reportedBootTime > 0L && reportedBootTime <= now) {
+            return reportedBootTime;
+        }
+        if (uptime > 0L && uptime < now) {
+            return now - uptime;
+        }
+        long oldest = oldestProcess.getAsLong();
+        return oldest > 0L && oldest <= now ? oldest : 0L;
+    }
+
+    /**
+     * Keeps an uptime from decreasing. It holds the last value it returned, anchored to {@link System#nanoTime()}, and
+     * never returns less than that value plus the time elapsed since. As the elapsed time never runs ahead of real
+     * time, this floor never exceeds the true uptime.
+     */
+    static final class UptimeFloor {
+
+        /**
+         * Uptime at the last accepted sample, in nanoseconds.
+         */
+        private long anchorUptimeNanos;
+
+        /**
+         * Monotonic timestamp of the accepted sample.
+         */
+        private long anchorTicks;
+
+        /**
+         * Whether an independent uptime reading has succeeded.
+         */
+        private boolean independent;
+
+        /**
+         * Creates a floor with no previously observed uptime.
+         */
+        UptimeFloor() {
+        }
+
+        /**
+         * Whether the next failed read would use the boot-time form, because the independent source has not yet
+         * answered. A caller may skip computing that form otherwise; the choice itself is still made by
+         * {@link #next(long, long)}.
+         *
+         * @return {@code true} until the independent source has answered once
+         */
+        synchronized boolean needsBootTime() {
+            return !independent;
+        }
+
+        /**
+         * Returns the uptime to report. The choice of source, the tick and the update all happen inside the lock, so
+         * that concurrent callers are served in order, and nothing outside this class is called while it is held.
+         *
+         * @param independentUptime the uptime the platform's independent source gives now, in seconds, or 0 or less if
+         *                          it has none or the read failed
+         * @param fromBootTime      the uptime computed from the boot time, in seconds, or 0; used only until the
+         *                          independent source has answered once, after which a failed read continues the floor,
+         *                          so that a clock set forward since cannot raise it
+         * @return the uptime in seconds, or 0 if none is known
+         */
+        synchronized long next(long independentUptime, long fromBootTime) {
+            return nextAt(independentUptime, fromBootTime, System.nanoTime());
+        }
+
+        /**
+         * Returns the uptime to report at a given tick.
+         *
+         * @param independentUptime as for {@link #next(long, long)}
+         * @param fromBootTime      as for {@link #next(long, long)}
+         * @param ticks             the current {@link System#nanoTime()}
+         * @return the uptime in seconds, or 0 if none is known
+         */
+        synchronized long nextAt(long independentUptime, long fromBootTime, long ticks) {
+            long uptime = independentUptime;
+            if (uptime > 0L) {
+                independent = true;
+            } else if (!independent) {
+                uptime = fromBootTime;
+            }
+            long floorNanos = anchorUptimeNanos == 0L ? -1L : anchorUptimeNanos + Math.max(0L, ticks - anchorTicks);
+            if (uptime > 0L && uptime * Normal.GIGA >= floorNanos) {
+                anchorUptimeNanos = uptime * Normal.GIGA;
+                anchorTicks = ticks;
+                return uptime;
+            }
+            return floorNanos < 0L ? 0L : floorNanos / Normal.GIGA;
+        }
+
+    }
+
+    /**
+     * Runs {@code sysctl -n kern.boottime} and parses its output.
+     *
+     * @return the boot time in seconds since the epoch, or 0 if it cannot be read
+     */
+    protected static long queryKernBootTime() {
+        return parseBootTime(Executor.getFirstAnswer("sysctl -n kern.boottime"));
+    }
+
+    /**
+     * Parses the output of {@code sysctl -n kern.boottime}, which is either a timeval with its seconds field named
+     * {@code sec}, or the seconds alone.
+     *
+     * @param output the command's first line of output
+     * @return the boot time in seconds since the epoch, or 0 if the output is in neither form
+     */
+    protected static long parseBootTime(String output) {
+        Matcher m = Pattern.compile("\\bsec\\s*=\\s*(\\d+)").matcher(output);
+        if (m.find()) {
+            return Parsing.parseLongOrDefault(m.group(1), 0L);
+        }
+        m = Pattern.compile("\\s*(\\d+)\\s*").matcher(output);
+        return m.matches() ? Parsing.parseLongOrDefault(m.group(1), 0L) : 0L;
     }
 
 }

@@ -58,11 +58,6 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
             .map(name -> StringKit.toLowerCase(name)).collect(Collectors.joining(Symbol.COMMA));
 
     /**
-     * The BOOTTIME constant.
-     */
-    private static final long BOOTTIME = querySystemBootTime();
-
-    /**
      * Constructs a new FreeBsdOperatingSystem instance.
      */
     public FreeBsdOperatingSystem() {
@@ -202,23 +197,13 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
      * Returns the system uptime.
      *
      * @return the get system uptime result
      */
     @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - BOOTTIME;
+    protected long queryUptime() {
+        return uptimeFromKernelBootTime(nativeBootTime());
     }
 
     /**
@@ -371,19 +356,20 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
      *
      * @return the query system boot time result
      */
-    private static long querySystemBootTime() {
+    @Override
+    protected long queryBootTime() {
+        long boot = nativeBootTime();
+        return boot > 0L ? boot : queryKernBootTime();
+    }
+
+    /**
+     * Reads the clock-adjusted boot timestamp from the kernel.
+     *
+     * @return Epoch seconds or zero on failure.
+     */
+    private static long nativeBootTime() {
         FreeBsdLibc.Timeval tv = new FreeBsdLibc.Timeval();
-        if (!BsdSysctlKit.sysctl("kern.boottime", tv) || tv.tv_sec == 0) {
-            // Usually this works. If it doesn't, fall back to text parsing.
-            // Boot time will be the first consecutive string of digits.
-            return Parsing.parseLongOrDefault(
-                    Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
-                            .replaceAll("\\D", Normal.EMPTY),
-                    System.currentTimeMillis() / 1000);
-        }
-        // tv now points to a 128-bit timeval structure for boot time.
-        // First 8 bytes are seconds, second 8 bytes are microseconds (we ignore)
-        return tv.tv_sec;
+        return BsdSysctlKit.sysctl("kern.boottime", tv) ? tv.tv_sec : 0L;
     }
 
     /**

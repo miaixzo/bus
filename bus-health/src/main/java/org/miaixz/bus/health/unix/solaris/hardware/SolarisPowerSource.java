@@ -22,6 +22,7 @@ package org.miaixz.bus.health.unix.solaris.hardware;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import com.sun.jna.platform.unix.solaris.LibKstat.Kstat;
 
@@ -135,7 +136,8 @@ public class SolarisPowerSource extends AbstractPowerSource {
         String psDeviceName = Normal.UNKNOWN;
         double psRemainingCapacityPercent = 1d;
         double psTimeRemainingEstimated = -1d; // -1 = unknown, -2 = unlimited
-        double psTimeRemainingInstant = 0d;
+        double psTimeRemainingInstant = -1d;
+        boolean maxKnown = false;
         double psPowerUsageRate = 0d;
         double psVoltage = -1d;
         double psAmperage = 0d;
@@ -162,12 +164,14 @@ public class SolarisPowerSource extends AbstractPowerSource {
                 if (ksp != null && kc.read(ksp)) {
                     batteryFound = true;
                     // Predicted battery capacity when fully charged.
-                    long energyFull = KstatKit.dataLookupLong(ksp, "bif_last_cap");
-                    if (energyFull == UNKNOWN_CAP || energyFull <= 0) {
-                        energyFull = KstatKit.dataLookupLong(ksp, "bif_design_cap");
+                    int design = capacity(KstatKit.dataLookupLong(ksp, "bif_design_cap"));
+                    int full = capacity(KstatKit.dataLookupLong(ksp, "bif_last_cap"));
+                    if (design > 0) {
+                        psDesignCapacity = design;
                     }
-                    if (energyFull != UNKNOWN_CAP && energyFull > 0) {
-                        psMaxCapacity = (int) energyFull;
+                    if (full > 0 || design > 0) {
+                        psMaxCapacity = full > 0 ? full : design;
+                        maxKnown = true;
                     }
                     long unit = KstatKit.dataLookupLong(ksp, "bif_unit");
                     if (unit == 0) {
@@ -186,16 +190,13 @@ public class SolarisPowerSource extends AbstractPowerSource {
                 if (ksp != null && kc.read(ksp)) {
                     batteryFound = true;
                     // estimated remaining battery capacity
-                    long energyNow = KstatKit.dataLookupLong(ksp, "bst_rem_cap");
-                    if (energyNow >= 0 && energyNow != UNKNOWN_CAP) {
-                        psCurrentCapacity = (int) energyNow;
+                    int energyNow = capacity(KstatKit.dataLookupLong(ksp, "bst_rem_cap"));
+                    if (energyNow >= 0) {
+                        psCurrentCapacity = energyNow;
+                        if (maxKnown) {
+                            psRemainingCapacityPercent = Math.min(1d, (double) energyNow / psMaxCapacity);
+                        }
                     }
-                    // power or current supplied at battery terminal
-                    long powerNow = KstatKit.dataLookupLong(ksp, "bst_rate");
-                    if (powerNow == UNKNOWN_CAP) {
-                        powerNow = 0L;
-                    }
-                    psPowerUsageRate = (double) powerNow;
                     // Battery State:
                     // bit 0 = discharging
                     // bit 1 = charging
@@ -204,17 +205,38 @@ public class SolarisPowerSource extends AbstractPowerSource {
                     psDischarging = (bstState & 0x1) > 0;
                     psCharging = (bstState & 0x2) > 0;
 
-                    if (psDischarging) {
-                        psTimeRemainingEstimated = powerNow > 0 ? 3600d * energyNow / powerNow : -1d;
-                    }
-
                     long voltageNow = KstatKit.dataLookupLong(ksp, "bst_voltage");
-                    if (voltageNow > 0) {
-                        psVoltage = voltageNow / 1000d;
-                        psAmperage = psPowerUsageRate * 1000d / voltageNow;
+                    if (voltageNow > 0 && voltageNow != UNKNOWN_CAP) {
+                        psVoltage = voltageNow / (double) Normal._1000;
+                    }
+                    long raw = KstatKit.dataLookupLong(ksp, "bst_rate");
+                    double rate = raw == UNKNOWN_CAP ? 0d : raw;
+                    double signed = psDischarging ? -rate : rate;
+                    if (psCapacityUnits == CapacityUnits.MAH) {
+                        psAmperage = signed;
+                        psPowerUsageRate = psVoltage > 0 ? signed * psVoltage : 0d;
+                    } else {
+                        psPowerUsageRate = signed;
+                        psAmperage = psVoltage > 0 ? signed / psVoltage : 0d;
+                    }
+                    if (rate > 0 && energyNow >= 0) {
+                        if (psDischarging) {
+                            psTimeRemainingInstant = TimeUnit.HOURS.toSeconds(1) * (double) energyNow / rate;
+                        } else if (psCharging && maxKnown && psMaxCapacity >= energyNow) {
+                            psTimeRemainingInstant = TimeUnit.HOURS.toSeconds(1) * (double) (psMaxCapacity - energyNow)
+                                    / rate;
+                        }
                     }
                 }
+                ksp = kc.lookup(KSTAT_BATT_MOD[KSTAT_BATT_IDX], 0, "power");
+                String supply = ksp != null && kc.read(ksp) ? KstatKit.dataLookupString(ksp, "system power") : null;
+                psPowerOnLine = "AC".equals(supply) || (!"battery".equals(supply) && psCharging);
             }
+        }
+        if (psDischarging) {
+            psTimeRemainingEstimated = psTimeRemainingInstant;
+        } else if (psPowerOnLine) {
+            psTimeRemainingEstimated = -2d;
         }
 
         return !batteryFound ? null
@@ -222,6 +244,16 @@ public class SolarisPowerSource extends AbstractPowerSource {
                         psTimeRemainingInstant, psPowerUsageRate, psVoltage, psAmperage, psPowerOnLine, psCharging,
                         psDischarging, psCapacityUnits, psCurrentCapacity, psMaxCapacity, psDesignCapacity,
                         psCycleCount, psChemistry, psManufactureDate, psManufacturer, psSerialNumber, psTemperature);
+    }
+
+    /**
+     * Converts an unsigned capacity to the range supported by the public API.
+     *
+     * @param value The raw kstat value.
+     * @return The capacity or -1 for unknown or out-of-range readings.
+     */
+    private static int capacity(long value) {
+        return value >= 0 && value <= Integer.MAX_VALUE ? (int) value : -1;
     }
 
 }

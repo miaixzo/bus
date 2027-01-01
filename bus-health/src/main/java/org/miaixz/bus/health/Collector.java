@@ -25,9 +25,13 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
+import java.time.Instant;
 import java.util.*;
+import java.util.function.Consumer;
 
 import org.miaixz.bus.core.lang.Keys;
+import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.CollKit;
 import org.miaixz.bus.core.xyz.DateKit;
@@ -37,9 +41,15 @@ import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.ThreadKit;
 import org.miaixz.bus.health.builtin.*;
 import org.miaixz.bus.health.builtin.hardware.*;
+import org.miaixz.bus.health.builtin.software.ApplicationInfo;
+import org.miaixz.bus.health.builtin.software.AvailableUpdates;
+import org.miaixz.bus.health.builtin.software.CgroupInfo;
 import org.miaixz.bus.health.builtin.software.FileSystem;
+import org.miaixz.bus.health.builtin.software.InternetProtocolStats;
+import org.miaixz.bus.health.builtin.software.NetworkParams;
 import org.miaixz.bus.health.builtin.software.OSFileStore;
 import org.miaixz.bus.health.builtin.software.OSProcess;
+import org.miaixz.bus.health.builtin.software.OSService;
 import org.miaixz.bus.health.builtin.software.OperatingSystem;
 
 /**
@@ -225,12 +235,501 @@ public class Collector {
     }
 
     /**
+     * Builds a human-readable diagnostic report without changing the fields or cost of {@link #getAll()}. The collector
+     * reads installed packages and locally available updates, samples CPU counters one second apart and then inspects
+     * the hardware and operating system. Command lines and environment variables are not included. The report can
+     * contain hardware identifiers, user names and local network addresses.
+     *
+     * @param progress Receives the name of each section before it is collected.
+     * @return The report with each section terminated by a newline.
+     */
+    public String buildReport(Consumer<String> progress) {
+        return buildReport(getHardware(), getOperatingSystem(), progress);
+    }
+
+    /**
+     * Builds a detailed report from the supplied sources. This form lets callers reuse the same processor, package
+     * inventory and operating-system snapshots across reports. Unlike the map returned by {@link #getAll()}, the result
+     * is intended for reading, not for parsing.
+     *
+     * @param hardware The hardware inventory and sensors.
+     * @param os       The operating system supplying processes, updates and network counters.
+     * @param progress Receives the name of each section as collection begins.
+     * @return A newline-terminated diagnostic report.
+     */
+    public static String buildReport(HardwareAbstractionLayer hardware, OperatingSystem os, Consumer<String> progress) {
+        Objects.requireNonNull(progress, "progress");
+        List<String> lines = new ArrayList<>();
+        printOperatingSystem(lines, os);
+        progress.accept("Checking Installed Apps...");
+        printInstalledApps(lines, os.getInstalledApplications());
+        progress.accept("Checking Available Updates...");
+        printAvailableUpdates(lines, os.getAvailableUpdates());
+
+        progress.accept("Checking computer system...");
+        printComputerSystem(lines, hardware.getComputerSystem());
+        progress.accept("Checking virtualization...");
+        printVirtualization(lines, hardware);
+        progress.accept("Checking Processor...");
+        CentralProcessor processor = hardware.getProcessor();
+        printProcessor(lines, processor);
+        progress.accept("Checking Memory...");
+        GlobalMemory memory = hardware.getMemory();
+        printMemory(lines, memory);
+        progress.accept("Checking CPU...");
+        printCpu(lines, processor);
+        progress.accept("Checking Processes...");
+        printProcesses(lines, os, memory);
+        progress.accept("Checking Services...");
+        printServices(lines, os);
+        progress.accept("Checking Sensors...");
+        printSensors(lines, hardware.getSensors());
+        progress.accept("Checking Power sources...");
+        printPowerSources(lines, hardware.getPowerSources());
+        progress.accept("Checking Disks...");
+        printDisks(lines, hardware.getDiskStores());
+        progress.accept("Checking Logical Volume Groups ...");
+        printLVgroups(lines, hardware.getLogicalVolumeGroups());
+        progress.accept("Checking File System...");
+        printFileSystem(lines, os.getFileSystem());
+        progress.accept("Checking Network interfaces...");
+        printNetworkInterfaces(lines, hardware.getNetworkIFs());
+        progress.accept("Checking Network parameters...");
+        printNetworkParameters(lines, os.getNetworkParams());
+        progress.accept("Checking IP statistics...");
+        printInternetProtocolStats(lines, os.getInternetProtocolStats());
+        progress.accept("Checking Displays...");
+        printDisplays(lines, hardware.getDisplays());
+        progress.accept("Checking USB Devices...");
+        printUsbDevices(lines, hardware.getUsbDevices(true));
+        progress.accept("Checking Bluetooth Devices...");
+        printBluetoothDevices(lines, hardware.getBluetoothDevices());
+        progress.accept("Checking Sound Cards...");
+        printSoundCards(lines, hardware.getSoundCards());
+        progress.accept("Checking Graphics Cards...");
+        printGraphicsCards(lines, hardware.getGraphicsCards());
+        progress.accept("Checking Printers...");
+        printPrinters(lines, hardware.getPrinters());
+
+        StringBuilder report = new StringBuilder();
+        for (String line : lines) {
+            report.append(line);
+            if (!line.endsWith(Symbol.LF)) {
+                report.append(Symbol.LF);
+            }
+        }
+        return report.toString();
+    }
+
+    /**
+     * Adds a section heading and the items returned by one inventory query.
+     *
+     * @param lines   The report lines.
+     * @param heading Section name.
+     * @param items   The items to list in source order.
+     */
+    private static void appendItems(List<String> lines, String heading, List<?> items) {
+        lines.add(heading + Symbol.COLON);
+        if (items.isEmpty()) {
+            lines.add(" None detected.");
+        } else {
+            items.forEach(item -> lines.add(Symbol.SPACE + item));
+        }
+    }
+
+    /**
+     * Prints the update count and the first five packages without refreshing a repository.
+     *
+     * @param lines   The report lines.
+     * @param updates The package manager snapshot, including the last check in epoch milliseconds.
+     */
+    public static void printAvailableUpdates(List<String> lines, AvailableUpdates updates) {
+        long checked = updates.getLastChecked();
+        lines.add(
+                "Available updates: " + updates.getUpdates().size() + " (last checked: "
+                        + (checked > 0L ? Instant.ofEpochMilli(checked) : Normal.UNKNOWN) + ")");
+        updates.getUpdates().stream().limit(Normal._5).forEach(update -> lines.add(Symbol.SPACE + update));
+    }
+
+    /**
+     * Samples load one second apart using a single counter session and releases its native handles on exit.
+     *
+     * @param lines     The report lines.
+     * @param processor The processor supplying counters and frequency information.
+     */
+    public static void printCpu(List<String> lines, CentralProcessor processor) {
+        try (CpuStats stats = processor.createStatsSession()) {
+            long[] system = stats.getSystemCpuLoadTicks();
+            long[][] cores = stats.getProcessorCpuLoadTicks();
+            ThreadKit.sleep(Normal._1000);
+            double load = processor.getSystemCpuLoadBetweenTicks(system, stats.getSystemCpuLoadTicks());
+            double[] loads = processor.getProcessorCpuLoadBetweenTicks(cores, stats.getProcessorCpuLoadTicks());
+            lines.add(String.format(Locale.ROOT, "CPU load: %.1f%%", load * Normal._100));
+            StringJoiner perCpu = new StringJoiner(", ");
+            for (double value : loads) {
+                perCpu.add(String.format(Locale.ROOT, "%.1f%%", value * Normal._100));
+            }
+            lines.add("CPU load per logical processor: " + perCpu);
+            lines.add("Context switches: " + stats.getContextSwitches() + ", interrupts: " + stats.getInterrupts());
+            lines.add("Current frequencies (Hz): " + Arrays.toString(stats.getCurrentFreq()));
+        }
+        lines.add("Load averages: " + Arrays.toString(processor.getSystemLoadAverage(Normal._3)));
+        lines.add("CPU features: " + processor.getFeatureFlags());
+    }
+
+    /**
+     * Prints at most five installed applications in the order returned by the system.
+     *
+     * @param lines                 The report lines.
+     * @param installedApplications The cached software inventory.
+     */
+    public static void printInstalledApps(List<String> lines, List<ApplicationInfo> installedApplications) {
+        lines.add("Apps:" + Symbol.SPACE);
+        installedApplications.stream().limit(Normal._5).forEach(app -> lines.add(Symbol.SPACE + app));
+    }
+
+    /**
+     * Prints the boot time in UTC, elapsed uptime, privilege level, sessions and container limits when applicable.
+     *
+     * @param lines The report lines.
+     * @param os    The operating system to inspect.
+     */
+    public static void printOperatingSystem(List<String> lines, OperatingSystem os) {
+        lines.add(String.valueOf(os));
+        long boot = os.getSystemBootTime();
+        lines.add("Booted: " + (boot > 0L ? Instant.ofEpochSecond(boot) : Normal.UNKNOWN));
+        lines.add("Uptime: " + Formats.formatElapsedSecs(os.getSystemUptime()));
+        lines.add("Running with" + (os.isElevated() ? Normal.EMPTY : "out") + " elevated permissions.");
+        lines.add("Sessions:");
+        os.getSessions().forEach(session -> lines.add(Symbol.SPACE + session));
+        CgroupInfo group = os.getCgroupInfo();
+        if (group.isContainerized()) {
+            lines.add("Container: cgroup v" + group.getVersion());
+            lines.add(
+                    " CPU quota: " + (group.getCpuQuota() == CgroupInfo.UNLIMITED ? "unlimited"
+                            : group.getCpuQuota() + " us"));
+            lines.add(
+                    " Effective CPUs: " + (group.getEffectiveCpus() == CgroupInfo.UNLIMITED_CPUS ? "unlimited"
+                            : String.format(Locale.ROOT, "%.2f", group.getEffectiveCpus())));
+            lines.add(
+                    " Memory limit: " + (group.getMemoryLimit() == CgroupInfo.UNLIMITED_MEMORY ? "unlimited"
+                            : Formats.formatBytes(group.getMemoryLimit())));
+            lines.add(" Memory usage: " + Formats.formatBytes(group.getMemoryUsage()));
+            lines.add(
+                    " PID limit: " + (group.getPidLimit() == CgroupInfo.UNLIMITED ? "unlimited" : group.getPidLimit()));
+            lines.add(" PID current: " + group.getPidCurrent());
+        }
+    }
+
+    /**
+     * Prints a bounded CPU-sorted process summary without arguments or environment variables.
+     *
+     * @param lines  The report lines.
+     * @param os     The source of process and thread counters.
+     * @param memory The memory used as the denominator for each process's resident usage.
+     */
+    public static void printProcesses(List<String> lines, OperatingSystem os, GlobalMemory memory) {
+        lines.add("Processes: " + os.getProcessCount() + ", Threads: " + os.getThreadCount());
+        long total = memory.getTotal();
+        lines.add("   PID    CPU    MEM       RSS Name");
+        for (OSProcess process : os.getProcesses(null, OperatingSystem.ProcessSorting.CPU_DESC, Normal._5)) {
+            lines.add(
+                    String.format(
+                            Locale.ROOT,
+                            " %5d %5.1f%% %5.1f%% %9s %s",
+                            process.getProcessID(),
+                            Normal._100 * process.getProcessCpuLoadCumulative(),
+                            total > 0L ? Normal._100 * (double) process.getResidentMemory() / total : 0d,
+                            Formats.formatBytes(process.getResidentMemory()),
+                            process.getName()));
+        }
+    }
+
+    /**
+     * Prints processor topology and cache descriptions. Cache ordering does not identify the type of core that owns a
+     * cache, so only the core-local levels are marked.
+     *
+     * @param lines     The report lines.
+     * @param processor The processor to describe.
+     */
+    public static void printProcessor(List<String> lines, CentralProcessor processor) {
+        lines.add(processor.toString());
+        List<CentralProcessor.LogicalProcessor> logical = processor.getLogicalProcessors();
+        List<CentralProcessor.PhysicalProcessor> physical = processor.getPhysicalProcessors();
+        int maxEfficiency = physical.stream().mapToInt(CentralProcessor.PhysicalProcessor::getEfficiency).max()
+                .orElse(0);
+        lines.add(" Topology:");
+        lines.add("  LogProc  P/E Proc  Pkg NUMA PGrp");
+        for (CentralProcessor.PhysicalProcessor core : physical) {
+            StringJoiner ids = new StringJoiner(Symbol.COMMA);
+            int node = 0;
+            int group = 0;
+            for (CentralProcessor.LogicalProcessor cpu : logical) {
+                if (cpu.getPhysicalPackageNumber() == core.getPhysicalPackageNumber()
+                        && cpu.getPhysicalProcessorNumber() == core.getPhysicalProcessorNumber()) {
+                    if (ids.length() == 0) {
+                        node = cpu.getNumaNode();
+                        group = cpu.getProcessorGroup();
+                    }
+                    ids.add(Integer.toString(cpu.getProcessorNumber()));
+                }
+            }
+            lines.add(
+                    String.format(
+                            Locale.ROOT,
+                            "  %7s %4s %4d %4d %4d %4d",
+                            ids,
+                            core.getEfficiency() == maxEfficiency ? "P" : "E",
+                            core.getPhysicalProcessorNumber(),
+                            core.getPhysicalPackageNumber(),
+                            node,
+                            group));
+        }
+        List<CentralProcessor.ProcessorCache> caches = processor.getProcessorCaches();
+        if (!caches.isEmpty()) {
+            lines.add(" Caches:");
+            for (CentralProcessor.ProcessorCache cache : caches) {
+                lines.add("  " + cache + (cache.getLevel() < Normal._3 ? " (per core)" : Normal.EMPTY));
+            }
+        }
+    }
+
+    /**
      * Gets the computer system information.
      *
      * @return The {@link ComputerSystem}.
      */
     public ComputerSystem getComputerSystem() {
         return getHardware().getComputerSystem();
+    }
+
+    /**
+     * Prints bluetooth devices for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The bluetooth devices to report.
+     */
+    public static void printBluetoothDevices(List<String> lines, List<BluetoothDevice> items) {
+        appendItems(lines, "Bluetooth Devices", items);
+    }
+
+    /**
+     * Prints computer system and its firmware for the current inventory.
+     *
+     * @param lines  The report lines.
+     * @param system The computer system and its firmware to report.
+     */
+    public static void printComputerSystem(List<String> lines, ComputerSystem system) {
+        lines.add("System: " + system);
+        lines.add(" Firmware: " + system.getFirmware());
+        lines.add(" Baseboard: " + system.getBaseboard());
+    }
+
+    /**
+     * Prints disk stores and their partitions for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param disks The disk stores and their partitions to report.
+     */
+    public static void printDisks(List<String> lines, List<HWDiskStore> disks) {
+        lines.add("Disks:");
+        for (HWDiskStore disk : disks) {
+            lines.add(Symbol.SPACE + disk);
+            disk.getPartitions().forEach(part -> lines.add(" |-- " + part));
+        }
+    }
+
+    /**
+     * Prints display identity and active modes for the current inventory.
+     *
+     * @param lines    The report lines.
+     * @param displays The display identity and active modes to report.
+     */
+    public static void printDisplays(List<String> lines, List<Display> displays) {
+        lines.add("Displays:");
+        for (Display display : displays) {
+            lines.add(Symbol.SPACE + display);
+            lines.add("  Device Port: " + display.getDevicePort());
+            lines.add("  Built In: " + display.isBuiltIn().map(String::valueOf).orElse(Normal.UNKNOWN));
+            lines.add("  Primary: " + display.isPrimary().map(String::valueOf).orElse(Normal.UNKNOWN));
+            lines.add("  Current Mode: " + display.getCurrentMode().map(String::valueOf).orElse(Normal.UNKNOWN));
+        }
+    }
+
+    /**
+     * Prints file descriptor usage and local file stores for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param fs    The file descriptor usage and local file stores to report.
+     */
+    public static void printFileSystem(List<String> lines, FileSystem fs) {
+        lines.add("File System:");
+        lines.add(" File Descriptors: " + fs.getOpenFileDescriptors() + Symbol.SLASH + fs.getMaxFileDescriptors());
+        for (OSFileStore store : fs.getFileStores(true)) {
+            long total = store.getTotalSpace();
+            long free = store.getUsableSpace();
+            String ratio = total > 0L ? String.format(Locale.ROOT, "%.1f%%", (double) free / total * Normal._100)
+                    : Normal.UNKNOWN;
+            lines.add(
+                    " " + store.getName() + " (" + store.getType() + ") " + Formats.formatBytes(free) + " of "
+                            + Formats.formatBytes(total) + " free (" + ratio + ") at " + store.getMount());
+        }
+    }
+
+    /**
+     * Prints graphics cards for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The graphics cards to report.
+     */
+    public static void printGraphicsCards(List<String> lines, List<GraphicsCard> items) {
+        appendItems(lines, "Graphics Cards", items);
+    }
+
+    /**
+     * Prints IPv4 and IPv6 transport statistics for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param ip    The IPv4 and IPv6 transport statistics to report.
+     */
+    public static void printInternetProtocolStats(List<String> lines, InternetProtocolStats ip) {
+        lines.add("TCPv4: " + ip.getTCPv4Stats());
+        lines.add("TCPv6: " + ip.getTCPv6Stats());
+        lines.add("UDPv4: " + ip.getUDPv4Stats());
+        lines.add("UDPv6: " + ip.getUDPv6Stats());
+    }
+
+    /**
+     * Prints logical volume groups for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The logical volume groups to report.
+     */
+    public static void printLVgroups(List<String> lines, List<LogicalVolumeGroup> items) {
+        if (!items.isEmpty()) {
+            appendItems(lines, "Logical Volume Groups", items);
+        }
+    }
+
+    /**
+     * Prints physical and virtual memory for the current inventory.
+     *
+     * @param lines  The report lines.
+     * @param memory The physical and virtual memory to report.
+     */
+    public static void printMemory(List<String> lines, GlobalMemory memory) {
+        lines.add("Memory: " + memory);
+        lines.add("Virtual memory: " + memory.getVirtualMemory());
+        appendItems(lines, "Physical memory", memory.getPhysicalMemory());
+    }
+
+    /**
+     * Prints network interfaces for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The network interfaces to report.
+     */
+    public static void printNetworkInterfaces(List<String> lines, List<NetworkIF> items) {
+        if (items.isEmpty()) {
+            lines.add("Network Interfaces: Unknown");
+        } else {
+            appendItems(lines, "Network Interfaces", items);
+        }
+    }
+
+    /**
+     * Prints network parameters for the current inventory.
+     *
+     * @param lines  The report lines.
+     * @param params The network parameters to report.
+     */
+    public static void printNetworkParameters(List<String> lines, NetworkParams params) {
+        lines.add("Network parameters: " + params);
+    }
+
+    /**
+     * Prints power sources for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The power sources to report.
+     */
+    public static void printPowerSources(List<String> lines, List<PowerSource> items) {
+        if (items.isEmpty()) {
+            lines.add("Power Sources: Unknown");
+        } else {
+            appendItems(lines, "Power Sources", items);
+        }
+    }
+
+    /**
+     * Prints printers for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The printers to report.
+     */
+    public static void printPrinters(List<String> lines, List<Printer> items) {
+        appendItems(lines, "Printers", items);
+    }
+
+    /**
+     * Prints sensors for the current inventory.
+     *
+     * @param lines   The report lines.
+     * @param sensors The sensors to report.
+     */
+    public static void printSensors(List<String> lines, Sensors sensors) {
+        lines.add("Sensors: " + sensors);
+    }
+
+    /**
+     * Prints running and stopped services for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param os    The running and stopped services to report.
+     */
+    public static void printServices(List<String> lines, OperatingSystem os) {
+        List<OSService> services = os.getServices();
+        lines.add("Services:" + Symbol.SPACE);
+        for (OSService.State state : List.of(OSService.State.RUNNING, OSService.State.STOPPED)) {
+            services.stream().filter(service -> service.getState() == state).limit(Normal._5).forEach(
+                    service -> lines.add(
+                            String.format(
+                                    Locale.ROOT,
+                                    " %5d  %7s  %s",
+                                    service.getProcessID(),
+                                    state,
+                                    service.getName())));
+        }
+    }
+
+    /**
+     * Prints sound cards for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The sound cards to report.
+     */
+    public static void printSoundCards(List<String> lines, List<SoundCard> items) {
+        appendItems(lines, "Sound Cards", items);
+    }
+
+    /**
+     * Prints usb devices for the current inventory.
+     *
+     * @param lines The report lines.
+     * @param items The usb devices to report.
+     */
+    public static void printUsbDevices(List<String> lines, List<UsbDevice> items) {
+        appendItems(lines, "USB Devices", items);
+    }
+
+    /**
+     * Prints the virtualization platform only when the hypervisor could be identified.
+     *
+     * @param lines    The report lines.
+     * @param hardware The hardware inventory.
+     */
+    public static void printVirtualization(List<String> lines, HardwareAbstractionLayer hardware) {
+        hardware.getVirtualization().ifPresent(name -> lines.add("Virtualization: " + name));
     }
 
     /**

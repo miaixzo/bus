@@ -19,13 +19,9 @@
 */
 package org.miaixz.bus.health.unix.solaris.software;
 
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +29,7 @@ import java.util.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Executor;
+import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.software.ApplicationInfo;
 
 /**
@@ -49,10 +46,6 @@ public final class SolarisInstalledApps {
      */
     private static final Pattern FMRI = Pattern
             .compile("pkg://([^/]++)/([^@\\s]++)@([^:\\s]++):(\\d{8}T\\d{6}Z)\\s++(\\S++)");
-    /**
-     * The FMRI's timestamp, in ISO 8601 basic format and UTC.
-     */
-    private static final DateTimeFormatter FMRI_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssX", Locale.ROOT);
 
     /**
      * Private constructor for the Solaris application inventory.
@@ -92,23 +85,9 @@ public final class SolarisInstalledApps {
             additionalInfo.put("state", m.group(Normal._5));
             apps.add(
                     new ApplicationInfo(m.group(Normal._2), m.group(Normal._3), m.group(Normal._1),
-                            parseFmriTime(m.group(Normal._4)), additionalInfo));
+                            Parsing.parseDateToEpoch(m.group(Normal._4), "yyyyMMdd'T'HHmmssX"), additionalInfo));
         }
         return apps;
-    }
-
-    /**
-     * Parses a package publication timestamp.
-     *
-     * @param timestamp the FMRI timestamp
-     * @return epoch milliseconds, or zero when malformed
-     */
-    private static long parseFmriTime(String timestamp) {
-        try {
-            return OffsetDateTime.parse(timestamp, FMRI_TIME).toInstant().toEpochMilli();
-        } catch (DateTimeParseException e) {
-            return 0L;
-        }
     }
 
 }

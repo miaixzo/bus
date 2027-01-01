@@ -266,17 +266,11 @@ public class LinuxOSThread extends AbstractOSThread {
         long[] statArray = Parsing
                 .parseStringToLongArray(stat, PROC_TASK_STAT_ORDERS, ProcessStat.PROC_PID_STAT_LENGTH, Symbol.C_SPACE);
 
-        // BOOTTIME is in seconds and start time from proc/pid/stat is in jiffies.
-        // Combine units to jiffies and convert to millijiffies before hz division to
-        // avoid precision loss without having to cast
-        this.startTime = (LinuxOperatingSystem.BOOTTIME * LinuxOperatingSystem.getHz()
-                + statArray[LinuxOSThread.ThreadPidStat.START_TIME.ordinal()]) * 1000L / LinuxOperatingSystem.getHz();
-        // BOOT_TIME could be up to 500ms off and start time up to 5ms off. A process
-        // that has started within last 505ms could produce a future start time/negative
-        // up time, so insert a sanity check.
-        if (this.startTime >= now) {
-            this.startTime = now - 1;
-        }
+        this.startTime = LinuxOSProcess.calculateStartTime(
+                LinuxOperatingSystem.BOOTTIME,
+                statArray[LinuxOSThread.ThreadPidStat.START_TIME.ordinal()],
+                LinuxOperatingSystem.getHz(),
+                now);
         this.minorFaults = statArray[ThreadPidStat.MINOR_FAULTS.ordinal()];
         this.majorFaults = statArray[ThreadPidStat.MAJOR_FAULT.ordinal()];
         this.startMemoryAddress = statArray[ThreadPidStat.START_CODE.ordinal()];
@@ -286,7 +280,7 @@ public class LinuxOSThread extends AbstractOSThread {
         this.state = ProcessStat.getState(status.getOrDefault("State", "U").charAt(0));
         this.kernelTime = statArray[ThreadPidStat.KERNEL_TIME.ordinal()] * 1000L / LinuxOperatingSystem.getHz();
         this.userTime = statArray[ThreadPidStat.USER_TIME.ordinal()] * 1000L / LinuxOperatingSystem.getHz();
-        this.upTime = now - startTime;
+        this.upTime = startTime > 0L ? now - startTime : 0L;
         this.priority = (int) statArray[ThreadPidStat.PRIORITY.ordinal()];
         return true;
     }

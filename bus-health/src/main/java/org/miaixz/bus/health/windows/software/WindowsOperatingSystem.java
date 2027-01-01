@@ -45,6 +45,7 @@ import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.builtin.software.*;
 import org.miaixz.bus.health.builtin.software.common.AbstractOperatingSystem;
 import org.miaixz.bus.health.windows.WmiKit;
+import org.miaixz.bus.health.windows.driver.BootEventSelector;
 import org.miaixz.bus.health.windows.driver.EnumWindows;
 import org.miaixz.bus.health.windows.driver.registry.*;
 import org.miaixz.bus.health.windows.driver.wmi.Win32OperatingSystem;
@@ -80,11 +81,6 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
      */
     private static final SupplierX<String> SYSTEM_LOG = Memoizer
             .memoize(WindowsOperatingSystem::querySystemLog, TimeUnit.HOURS.toNanos(1));
-
-    /**
-     * The BOOTTIME constant.
-     */
-    private static final long BOOTTIME = querySystemBootTime();
 
     /**
      * The WOW constant.
@@ -292,22 +288,12 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
      * Returns the system uptime.
      *
      * @return the get system uptime result
      */
     @Override
-    public long getSystemUptime() {
+    protected long queryUptime() {
         return querySystemUptime();
     }
 
@@ -684,36 +670,21 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
      *
      * @return the query system boot time result
      */
-    private static long querySystemBootTime() {
+    @Override
+    protected long queryBootTime() {
         String eventLog = SYSTEM_LOG.get();
         if (eventLog != null) {
             try {
                 EventLogIterator iter = new EventLogIterator(null, eventLog, WinNT.EVENTLOG_BACKWARDS_READ);
                 try {
-                    // Get the most recent boot event (ID 12) from the Event log. If Windows "Fast
-                    // Startup" is enabled we may not see event 12, so also check for most recent ID
-                    // 6005 (Event log startup) as a reasonably close backup.
-                    long event6005Time = 0L;
+                    BootEventSelector selector = new BootEventSelector();
                     while (iter.hasNext()) {
-                        EventLogRecord logRecord = iter.next();
-                        if (logRecord.getStatusCode() == 12) {
-                            // Event 12 is system boot. We want this value unless we find two 6005 events
-                            // first (may occur with Fast Boot)
-                            return logRecord.getRecord().TimeGenerated.longValue();
-                        } else if (logRecord.getStatusCode() == 6005) {
-                            // If we already found one, this means we've found a second one without finding
-                            // an event 12. Return the latest one.
-                            if (event6005Time > 0) {
-                                return event6005Time;
-                            }
-                            // First 6005; tentatively assign
-                            event6005Time = logRecord.getRecord().TimeGenerated.longValue();
+                        EventLogRecord record = iter.next();
+                        if (selector.offer(record.getInstanceId(), record.getRecord().TimeGenerated.longValue())) {
+                            break;
                         }
                     }
-                    // Only one 6005 found, return
-                    if (event6005Time > 0) {
-                        return event6005Time;
-                    }
+                    return selector.getBootTime();
                 } finally {
                     iter.close();
                 }
@@ -721,9 +692,7 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
                 Logger.warn(false, "Health", "Can't open event log \"{}\".", eventLog);
             }
         }
-        // If we get this far, event log reading has failed, either from no log or no
-        // startup times. Subtract up time from current time as a reasonable proxy.
-        return System.currentTimeMillis() / 1000L - querySystemUptime();
+        return 0L;
     }
 
     /**

@@ -268,12 +268,12 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
         this.reads = (long) Parsing.parseDoubleOrDefault(split[Normal._1], 0d);
         this.writes = (long) Parsing.parseDoubleOrDefault(split[Normal._2], 0d);
         // In KB
-        this.readBytes = (long) (Parsing.parseDoubleOrDefault(split[Normal._3], 0d) * Normal.BYTES_PER_KB);
-        this.writeBytes = (long) (Parsing.parseDoubleOrDefault(split[Normal._4], 0d) * Normal.BYTES_PER_KB);
+        this.readBytes = Parsing.multiplyDecimal(split[Normal._3], Normal.BYTES_PER_KB, 0L);
+        this.writeBytes = Parsing.multiplyDecimal(split[Normal._4], Normal.BYTES_PER_KB, 0L);
         // # transactions
         this.currentQueueLength = Parsing.parseLongOrDefault(split[Normal._5], 0L);
         // In seconds, multiply for ms
-        this.transferTime = (long) (Parsing.parseDoubleOrDefault(split[Normal._6], 0d) * Normal._1000);
+        this.transferTime = Parsing.multiplyDecimal(split[Normal._6], Normal._1000, 0L);
         this.timeStamp = sampledAt;
     }
 

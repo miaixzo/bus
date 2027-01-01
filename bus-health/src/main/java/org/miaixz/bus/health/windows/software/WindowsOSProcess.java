@@ -701,8 +701,6 @@ public class WindowsOSProcess extends AbstractOSProcess {
                                 if (nRead.getValue() > 0) {
                                     char[] env = buffer.getCharArray(0, envSize / 2);
                                     Map<String, String> envMap = Parsing.parseCharArrayToStringMap(env);
-                                    // First entry in Environment is "=::=::\"
-                                    envMap.remove(Normal.EMPTY);
                                     return Triplet.of(cwd, cl, Collections.unmodifiableMap(envMap));
                                 }
                             }
